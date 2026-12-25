@@ -54,7 +54,9 @@ class ExampleCard extends LitElement {
     css`
       :host { display: block; height: 100%; }
       .frame { position: relative; height: 100%; }
-      .night { --ha-card-background: #10141c; --primary-text-color: #fff; --secondary-text-color: #c5cad3; }
+      /* Drawn as a layer of its own behind the tile card, as the real cards draw their finishes */
+      .night { isolation: isolate; --ha-card-background: transparent; --primary-text-color: #fff; --secondary-text-color: #c5cad3; }
+      .night::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--ha-card-border-radius, 12px); background: linear-gradient(#10141c, #1b2130); }
       .snow { --ha-card-background: #fafafa; --primary-text-color: #111; --secondary-text-color: #444; }
     `,
   ];

@@ -188,12 +188,17 @@ try {
       const shown = await evaluate("window.cardUi.drawGallery()");
       cards[scheme] = [];
       if (!shown.cards.length) continue;
-      if (report)
-        for (const result of [...(await evaluate("window.cardUi.readability()")), await evaluate("window.cardUi.motion()")])
-          report.push({ ...result, name: `${scheme}: ${result.name}` });
       writeFileSync(join(outDir, `gallery-${label}-${scheme}.png`), Buffer.from(await capture(shown), "base64"));
       // One by one only to compare them
       if (baselineUrl) for (const card of shown.cards) cards[scheme].push({ name: card.name, data: await capture(card) });
+      if (report) {
+        const motion = await evaluate("window.cardUi.motion()");
+        // Last, because it hides the cards' text to see what is behind it
+        await evaluate("window.cardUi.hideTexts()");
+        await sleep(100);
+        const readable = await evaluate(`window.cardUi.readability(${JSON.stringify(await capture(shown))}, ${JSON.stringify({ x: shown.x, y: shown.y })})`);
+        for (const result of [...readable, motion]) report.push({ ...result, name: `${scheme}: ${result.name}` });
+      }
     }
     await send("Emulation.setEmulatedMedia", { features: [] });
     return cards;

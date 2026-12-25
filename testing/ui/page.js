@@ -267,7 +267,7 @@
     const [r, g, b] = rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  /** What is behind an element: each background around it, from the page inward. (A picture behind it is not seen: check it by eye.) */
+  /** What is behind an element: each background around it, from the page inward. (A layer or a picture beside it is not seen: the gallery's readability test sees those.) */
   const behind = (el) => {
     const layers = [];
     for (let n = el; n; n = n.assignedSlot ?? n.parentElement ?? n.getRootNode()?.host) layers.unshift(rgba(getComputedStyle(n).backgroundColor));
@@ -279,14 +279,77 @@
     return (hi + 0.05) / (lo + 0.05);
   };
 
-  /** Each gallery card's text with less than 4.5:1 contrast. */
-  function readability() {
-    return (window.__galleryCards ?? []).map(({ name, el }) => {
-      const texts = deep(el, "*").filter(
-        (n) => isShown(n) && !n.closest("[aria-disabled=true], [disabled]") && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && !["STYLE", "SCRIPT"].includes(n.tagName),
-      );
-      const hard = texts.filter((n) => contrast(n) < 4.5).map((n) => `${n.textContent.trim().slice(0, 40)} (${contrast(n).toFixed(2)}:1)`);
-      return { name: `readability: ${name}`, ok: !hard.length && texts.length > 0, detail: hard.length ? `below 4.5:1: ${hard.join(", ")}` : `${texts.length} texts` };
+  /** How much of an element shows: its opacity, times that of everything around it. */
+  const opacity = (el) => {
+    let value = 1;
+    for (let n = el; n; n = n.assignedSlot ?? n.parentElement ?? n.getRootNode()?.host) value *= Number(getComputedStyle(n).opacity);
+    return value;
+  };
+
+  /**
+   * Each gallery card's text, a field's value included: its color and where it
+   * is. Then hides it, so that a picture shows only what is behind it.
+   */
+  function hideTexts() {
+    window.__galleryTexts = (window.__galleryCards ?? []).map(({ name, el }) => {
+      const texts = [];
+      for (const n of deep(el, "*")) {
+        if (!isShown(n) || n.closest("[aria-disabled=true], [disabled]") || ["STYLE", "SCRIPT"].includes(n.tagName)) continue;
+        const nodes = [...n.childNodes].filter((c) => c.nodeType === 3 && c.textContent.trim());
+        const field = n.localName === "input" && !["range", "checkbox", "radio", "hidden"].includes(n.type) && n.value;
+        const shows = opacity(n);
+        if ((!nodes.length && !field) || !shows) continue;
+        const rects = field ? [n.getBoundingClientRect()] : nodes.flatMap((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return [...range.getClientRects()];
+        });
+        const [r, g, b, a] = rgba(getComputedStyle(n).color);
+        texts.push({
+          el: n, text: (field || nodes.map((node) => node.textContent.trim()).join(" ")).slice(0, 40), color: [r, g, b, a * shows],
+          rects: rects.map((q) => ({ x: q.left + scrollX, y: q.top + scrollY, width: q.width, height: q.height })),
+        });
+      }
+      return { name, texts };
+    });
+    // Only the letters: an icon in the text's color stays
+    for (const { texts } of window.__galleryTexts)
+      for (const { el } of texts)
+        for (const [property, value] of [["transition", "none"], ["-webkit-text-fill-color", "transparent"], ["text-shadow", "none"]])
+          el.style.setProperty(property, value, "important");
+  }
+
+  /**
+   * Each gallery card's text with less than 4.5:1 contrast to the picture
+   * behind it (base64, of the area at x, y). The least readable tenth of what is
+   * behind a text counts, so a line that crosses its corner does not.
+   */
+  async function readability(picture, { x, y }) {
+    const image = new Image();
+    image.src = `data:image/png;base64,${picture}`;
+    await image.decode();
+    const area = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    [area.canvas.width, area.canvas.height] = [image.width, image.height];
+    area.drawImage(image, 0, 0);
+    const least = ({ color, rects }) => {
+      const found = [];
+      for (const rect of rects) {
+        const [w, h] = [Math.round(rect.width), Math.round(rect.height)];
+        if (!w || !h) continue;
+        const { data } = area.getImageData(Math.round(rect.x - x), Math.round(rect.y - y), w, h);
+        for (let i = 0; i < data.length; i += 4) {
+          if (!data[i + 3]) continue; // outside the picture
+          const back = [data[i], data[i + 1], data[i + 2]];
+          const [hi, lo] = [light(over(color, back)), light(back)].sort((a, b) => b - a);
+          found.push((hi + 0.05) / (lo + 0.05));
+        }
+      }
+      return found.sort((a, b) => a - b)[Math.floor(found.length / 10)];
+    };
+    return window.__galleryTexts.map(({ name, texts }) => {
+      const measured = texts.map(({ text, ...rest }) => ({ text, ratio: least(rest) })).filter(({ ratio }) => ratio);
+      const hard = measured.filter(({ ratio }) => ratio < 4.5).map(({ text, ratio }) => `${text} (${ratio.toFixed(2)}:1)`);
+      return { name: `readability: ${name}`, ok: !hard.length && measured.length > 0, detail: hard.length ? `below 4.5:1: ${hard.join(", ")}` : `${measured.length} texts` };
     });
   }
 
@@ -303,6 +366,6 @@
   window.cardUi = {
     level: LEVEL, hass, sleep, until, same, expect, expectEqual, deep, isShown, stage, lovelace, tileOf, featuresShown, show, host,
     tileEditorIn, formOf, setForm, realClick, contrast, standard, test, gallery: (list) => (pictures = list),
-    runTests, drawGallery, readability, motion,
+    runTests, drawGallery, hideTexts, readability, motion,
   };
 })();
