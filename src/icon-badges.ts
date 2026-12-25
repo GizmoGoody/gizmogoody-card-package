@@ -122,7 +122,10 @@ export function placeIconBadges(frame: HTMLElement, icon: Element | null | undef
   const scale = outer.width / frame.offsetWidth || 1;
   const x = (box.left - outer.left + box.width / 2) / scale - frame.clientLeft;
   const y = (box.top - outer.top + box.height / 2) / scale - frame.clientTop;
-  const away = (box.width / 2 / scale) * edge * Math.SQRT1_2;
+  // Home Assistant pads its icon for a larger tap area, which does not show
+  const { paddingLeft, paddingRight } = getComputedStyle(icon!);
+  const width = box.width / scale - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+  const away = (width / 2) * edge * Math.SQRT1_2;
   for (const badge of badges) {
     const [right, down] = CORNERS[badge.dataset.badge as BadgeKind];
     badge.style.left = `${x + right * away}px`;

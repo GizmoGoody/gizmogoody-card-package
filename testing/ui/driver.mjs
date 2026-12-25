@@ -2,7 +2,7 @@
  * Drives a headless Chrome through the Chrome DevTools Protocol, with no
  * packages to install: Node's built-in WebSocket and fetch.
  *
- * ha_card.py runs it, with its options as JSON on standard input: url and
+ * run.py runs it, with its options as JSON on standard input: url and
  * token (Home Assistant), out (the folder for the results), type (the
  * card's element), card (its address), scripts (page.js and the card's
  * page tests), level (basic or detailed) and baseline (optional: the

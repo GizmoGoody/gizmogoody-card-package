@@ -42,7 +42,7 @@ python node_modules/@gizmogoody/card-package/testing/browser/run.py
 
 ## Real Home Assistant tests
 
-A card's `tests/ui/` has a Python test that makes its device, and a page test (see [`tests/ui/`](tests/ui)). Its workflow, `.github/workflows/ui.yml`:
+These start the newest Home Assistant, with a stand-in for the card's integration that adds its devices. A card's `tests/ui/` has `devices.json` (the devices) and `page_tests.js` (the tests and the pictures); see [`tests/ui/`](tests/ui). Its workflow, `.github/workflows/ui.yml`:
 
 ```yaml
 name: Real Home Assistant
@@ -66,7 +66,7 @@ jobs:
       level: ${{ inputs.level || 'basic' }}
 ```
 
-The basic test runs on every change and once a week. Start the detailed one by hand when a change calls for it, and before every stable release. With `integration`, the tests use the real integration; with `baseline-ref`, they compare the pictures with an earlier version of the card. The pictures are kept with each run.
+The basic test runs on every change and once a week. Start the detailed one by hand when a change calls for it, and before every stable release. With `baseline-ref`, it also compares the pictures with an earlier version of the card. The pictures are kept with each run.
 
 ## Releases
 

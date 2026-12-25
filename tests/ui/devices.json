@@ -1,0 +1,19 @@
+{
+  "integration": "demo",
+  "devices": [
+    {
+      "name": "Desk",
+      "entities": {
+        "light.desk": { "state": "on", "attributes": { "supported_color_modes": ["onoff"], "color_mode": "onoff" } },
+        "binary_sensor.desk_connected": { "state": "on", "key": "connected", "attributes": { "device_class": "connectivity" } }
+      }
+    },
+    {
+      "name": "Shelf",
+      "entities": {
+        "light.shelf": { "state": "off", "attributes": { "supported_color_modes": ["onoff"], "color_mode": null } },
+        "binary_sensor.shelf_connected": { "state": "off", "key": "connected", "attributes": { "device_class": "connectivity" } }
+      }
+    }
+  ]
+}
