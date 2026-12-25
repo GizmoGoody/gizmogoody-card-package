@@ -42,16 +42,17 @@ export const CARD_LOADS: [View, string][] = [
 ];
 export const cardLoadOption: OptionSpec = { choices: CARD_LOADS, default: "collapsed" };
 
-/** The When the card loads menu. */
-export const cardLoadField = (chosen: unknown): Config =>
+/** The When the card loads menu. choices are the card's own, where it also offers Compact. */
+export const cardLoadField = (chosen: unknown, choices: [View, string][] = CARD_LOADS): Config =>
   menuField({
     name: "card_load",
     label: "When the card loads",
-    choices: CARD_LOADS,
+    choices,
     chosen,
     lead: "The view the first time the card loads in this browser; after that, the card loads in the view it was left in.",
     help: {
       collapsed: "Collapsed: shows only the title row.",
+      compact: "Compact: shows the title row and the features chosen for the compact view.",
       expanded: "Expanded: shows every feature.",
     },
   });
