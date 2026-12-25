@@ -12,6 +12,10 @@ on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: A tag or commit to compare the example card's pictures with
+        type: string
 
 permissions:
   contents: read
@@ -40,3 +44,4 @@ jobs:
       build: example
       package-path: .
       level: detailed
+      baseline-ref: ${{ inputs.baseline || '' }}
