@@ -1,6 +1,6 @@
 {
   "name": "@gizmogoody/card-package",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Shared code and tests for GizmoGoody Home Assistant cards.",
   "type": "module",
   "main": "dist/index.js",

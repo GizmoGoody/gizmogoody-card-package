@@ -22,6 +22,17 @@
       options: { style: ["finish"], features_options: ["style"], badges: ["connection"], views: ["card_load"] },
     });
 
+    // A check left out does nothing at all, so what a card does not have yet cannot fail the page
+    const [reported, before] = [window.check, document.querySelectorAll("example-card").length];
+    const ran = [];
+    window.check = (title) => ran.push(title);
+    await standardChecks({
+      product: "Nothing", device: "Nothing", domain: "nothing", config, hass: makeHass(), options: { style: ["finish"] },
+      skip: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`STD-${i + 1}`, "tested here"])),
+    });
+    window.check = reported;
+    check("STD skip", ran.length === 0 && document.querySelectorAll("example-card").length === before, `checks left out neither run nor place a card (${ran.join(", ") || "none ran"})`);
+
     // The badges: their corners, a circle only behind a letter, and the connection as chosen
     const badges = (card) => Object.fromEntries(deep(card, ".icon-badge").map((el) => [el.dataset.badge, el]));
     const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };

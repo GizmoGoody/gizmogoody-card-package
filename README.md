@@ -10,7 +10,7 @@ Pin one version, by its tag, in the card's `package.json`:
 
 ```json
 "dependencies": {
-  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.2",
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.3",
   "lit": "3.3.1"
 }
 ```
@@ -38,7 +38,7 @@ In `tests/browser/` of the card, a page loads the shared files, then runs the st
 python node_modules/@gizmogoody/card-package/testing/browser/run.py
 ```
 
-`standardChecks` has the checks every card takes (STD-1 to STD-11). A card for which one does not apply leaves it out with `skip`, and says why.
+`standardChecks` has the checks every card takes (STD-1 to STD-11). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`.
 
 ## Real Home Assistant tests
 
@@ -60,7 +60,7 @@ permissions:
   contents: read
 jobs:
   ui:
-    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.2
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.3
     with:
       card: example-card
       level: ${{ inputs.level || 'basic' }}
