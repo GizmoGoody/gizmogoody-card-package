@@ -25,9 +25,23 @@ describe("options", () => {
     expect(() => checkProgress({ path: "around" }, "progress_edge")).toThrow(/progress_edge.path/);
     expect(() => checkProgress({ thickness: 60 }, "progress")).toThrow(/0 to 50/);
     expect(() => checkProgress({ text: { style: "boxed" } }, "progress")).toThrow(/text.style/);
+    expect(() => checkProgress({ path: "around" }, "p")).toThrow("Unknown p.path: around. Use full, top, right, bottom, left or custom");
+    expect(() => checkProgress({ enabled: "yes" }, "p")).toThrow("Unknown p.enabled: yes. Use true or false");
+    expect(() => checkProgress("top", "p")).toThrow(/^p must be a group with enabled, path/);
     expect(() => checkProgress({ visibility: {} }, "progress")).toThrow(/visibility/);
     expect(() => checkProgress({ thickness: "input_number.t" }, "progress", [], true)).not.toThrow();
     expect(() => checkProgress({ path: "left", text: { style: "filled" } }, "progress")).not.toThrow();
+  });
+
+  it("names an option it does not know", () => {
+    expect(() => checkProgress({ thicknes: 6 }, "p")).toThrow(/^Unknown option: p\.thicknes\. Use enabled, path/);
+    expect(() => checkProgress({ text: { size: 6 } }, "p")).toThrow("Unknown option: p.text.size. Use enabled, style, content or color");
+    expect(() => checkProgress({ thresholds: [{ above: 5, color: "red" }] }, "p")).toThrow("Unknown option: p.thresholds[0].above. Use below or color");
+  });
+
+  it("takes every option there is", () => {
+    const all = progressOptions({ track_color: "red", color: "thresholds", visibility: [] });
+    expect(() => checkProgress(all, "p")).not.toThrow();
   });
 
   it("works out the thresholds' color", () => {
@@ -53,7 +67,7 @@ describe("options", () => {
 
   it("accepts only the card's own items and value as content", () => {
     expect(() => checkProgress({ text: { content: ["value", "remaining"] } }, "p", [], false, ["remaining"])).not.toThrow();
-    expect(() => checkProgress({ text: { content: ["remaining"] } }, "p")).toThrow("p.text.content must be a list of value");
+    expect(() => checkProgress({ text: { content: ["remaining"] } }, "p")).toThrow("Unknown p.text.content: remaining. Use a list of value");
     expect(() => checkProgress({ text: { content: "value" } }, "p")).toThrow();
   });
 

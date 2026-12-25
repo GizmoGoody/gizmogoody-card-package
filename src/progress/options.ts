@@ -1,6 +1,8 @@
 // The progress bar's options, as both cards write them in YAML: their
 // types, their defaults, the check that names a wrong value, and the
 // colors and text worked out from them.
+import { keyOf } from "../ha.js";
+import { orList } from "../options.js";
 
 export type Side = "top" | "right" | "bottom" | "left";
 /** Where the bar runs: around the whole border, along one side, or between two angles. */
@@ -112,6 +114,13 @@ export const PROGRESS_DEFAULTS: ProgressOptions = {
   text: { enabled: false, style: "outlined", content: ["value"], color: "bar" },
 };
 
+// Every option's name, for the check
+const OPTION_NAMES: (keyof ProgressOptions)[] = [
+  "enabled", "path", "start_at", "start", "end", "starts_at", "ends_at", "thickness", "direction", "ends", "track",
+  "track_color", "effect", "rhythm_speed", "travel_speed", "color", "thresholds", "text", "visibility",
+];
+const TEXT_NAMES: (keyof ProgressText)[] = ["enabled", "style", "content", "color"];
+
 /** Spoke ends point at the card's center, so they are offered only around the border. */
 export const spokeAllowed = (path: Path): boolean => path === "full" || path === "custom";
 
@@ -153,24 +162,33 @@ export function progressOptions(given?: ProgressGiven, defaults: ProgressGiven =
   return merged;
 }
 
+// The errors read as those of the card's other groups (see checkGroup)
+const wrong = (key: string, value: unknown, use: string): Error =>
+  new Error(`Unknown ${key}: ${typeof value === "string" ? value : keyOf(value)}. Use ${use}`);
+
+const names = (path: string, given: object, allowed: readonly string[]) => {
+  const unknown = Object.keys(given).find((name) => !allowed.includes(name));
+  if (unknown) throw new Error(`Unknown option: ${path}.${unknown}. Use ${orList(allowed)}`);
+};
+
 const one = (key: string, value: unknown, allowed: readonly string[]) => {
-  if (value !== undefined && !allowed.includes(value as string)) {
-    throw new Error(`Unknown ${key}: ${String(value)}. Use one of: ${allowed.join(", ")}`);
-  }
+  if (value !== undefined && !allowed.includes(value as string)) throw wrong(key, value, orList(allowed));
+};
+
+const flag = (key: string, value: unknown) => {
+  if (value !== undefined && typeof value !== "boolean") throw wrong(key, value, "true or false");
 };
 
 const number = (key: string, value: unknown, min: number, max: number, entities = false) => {
   if (value === undefined || (entities && typeof value === "string" && value.includes("."))) return;
-  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
-    throw new Error(`${key} must be a number from ${min} to ${max}`);
-  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
+    throw wrong(key, value, `a number from ${min} to ${max}${entities ? ", or an entity ID" : ""}`);
 };
 
 const speed = (key: string, value: unknown, entities: boolean) => {
   if (value === undefined || (entities && typeof value === "string" && value.includes("."))) return;
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(`${key} must be a number above 0, in % of the normal speed`);
-  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0)
+    throw wrong(key, value, `a number above 0, in % of the normal speed${entities ? ", or an entity ID" : ""}`);
 };
 
 /** Throws an error for an unknown effect, and for two effects of one kind. */
@@ -178,7 +196,7 @@ export function checkEffects(key: string, value: unknown): void {
   if (value === undefined || value === "none") return;
   const list = Array.isArray(value) ? value : [value];
   for (const item of list) {
-    if (!(EFFECTS as unknown[]).includes(item)) throw new Error(`Unknown ${key}: ${String(item)}. Use any of: ${EFFECTS.join(", ")}`);
+    if (!(EFFECTS as unknown[]).includes(item)) throw wrong(key, item, orList(["none", ...EFFECTS]));
   }
   for (const effects of Object.values(EFFECT_KINDS) as string[][]) {
     const both = list.filter((item) => effects.includes(item));
@@ -193,9 +211,10 @@ export function checkEffects(key: string, value: unknown): void {
  */
 export function checkProgress(given: unknown, name: string, colors: string[] = [], entities = false, items: string[] = []): void {
   if (given === undefined) return;
-  if (!isObject(given)) throw new Error(`${name} must be a set of options, such as path: top`);
-  const p = given as Record<string, unknown>;
-  if (p.enabled !== undefined && typeof p.enabled !== "boolean") throw new Error(`${name}.enabled must be true or false`);
+  if (!isObject(given)) throw new Error(`${name} must be a group with ${orList(OPTION_NAMES)}`);
+  const p = given;
+  names(name, p, OPTION_NAMES);
+  flag(`${name}.enabled`, p.enabled);
   one(`${name}.path`, p.path, PATHS);
   one(`${name}.start_at`, p.start_at, SIDES);
   one(`${name}.direction`, p.direction, DIRECTIONS);
@@ -209,27 +228,32 @@ export function checkProgress(given: unknown, name: string, colors: string[] = [
   number(`${name}.starts_at`, p.starts_at, 0, 100, entities);
   number(`${name}.ends_at`, p.ends_at, 0, 100, entities);
   number(`${name}.thickness`, p.thickness, 0, 50, entities);
-  if (p.color !== undefined && (typeof p.color !== "string" || !p.color)) {
-    throw new Error(`${name}.color must be a color, thresholds${colors.length ? `, ${colors.join(", ")}` : ""}`);
-  }
+  if (p.color !== undefined && (typeof p.color !== "string" || !p.color))
+    throw wrong(`${name}.color`, p.color, orList(["a color", "thresholds", ...colors]));
+  if (p.track_color !== undefined && typeof p.track_color !== "string") throw wrong(`${name}.track_color`, p.track_color, "a color");
   if (p.thresholds !== undefined) {
-    if (!Array.isArray(p.thresholds) || !p.thresholds.every((r) => isObject(r) && typeof r.color === "string")) {
-      throw new Error(`${name}.thresholds must be a list of ranges, each with a color and, but for the last, below`);
-    }
+    const ranges = p.thresholds;
+    if (!Array.isArray(ranges) || !ranges.every((range) => isObject(range) && typeof range.color === "string"))
+      throw wrong(`${name}.thresholds`, ranges, "a list of ranges, each with a color and, but for the last, below");
+    ranges.forEach((range, i) => names(`${name}.thresholds[${i}]`, range, ["below", "color"]));
   }
-  if (p.visibility !== undefined && !Array.isArray(p.visibility)) {
-    throw new Error(`${name}.visibility must be a list of conditions, as in a card's visibility`);
-  }
+  if (p.visibility !== undefined && !Array.isArray(p.visibility))
+    throw wrong(`${name}.visibility`, p.visibility, "a list of conditions, as in a card's visibility");
   if (p.text !== undefined) {
-    if (!isObject(p.text)) throw new Error(`${name}.text must be a set of options, such as enabled: true`);
     const t = p.text;
-    if (t.enabled !== undefined && typeof t.enabled !== "boolean") throw new Error(`${name}.text.enabled must be true or false`);
+    if (!isObject(t)) throw new Error(`${name}.text must be a group with ${orList(TEXT_NAMES)}`);
+    names(`${name}.text`, t, TEXT_NAMES);
+    flag(`${name}.text.enabled`, t.enabled);
     one(`${name}.text.style`, t.style, TEXT_STYLES);
     const known = ["value", ...items];
-    if (t.content !== undefined && (!Array.isArray(t.content) || !t.content.every((item) => known.includes(item as string)))) {
-      throw new Error(`${name}.text.content must be a list of ${known.join(", ")}`);
-    }
-    if (t.color !== undefined && typeof t.color !== "string") throw new Error(`${name}.text.color must be a color, or bar`);
+    const content = t.content;
+    if (content !== undefined && (!Array.isArray(content) || !content.every((item) => known.includes(item as string))))
+      throw wrong(
+        `${name}.text.content`,
+        Array.isArray(content) ? content.find((item) => !known.includes(item as string)) : content,
+        `a list of ${orList(known)}`,
+      );
+    if (t.color !== undefined && typeof t.color !== "string") throw wrong(`${name}.text.color`, t.color, "a color or bar");
   }
 }
 
