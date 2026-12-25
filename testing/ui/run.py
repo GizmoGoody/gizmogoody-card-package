@@ -34,8 +34,8 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).parent
-PORT = 18123
-URL = f"http://127.0.0.1:{PORT}"
+# Its default address: with another, it opens a dialog to confirm the change, over the page
+URL = "http://127.0.0.1:8123"
 # The first start installs what the frontend needs
 START_SECONDS = 420
 PAGE_SECONDS = 420
@@ -74,7 +74,6 @@ def make_config(config: Path, devices: dict[str, Any], card: Path, baseline: Pat
     """Write Home Assistant's configuration folder."""
     integration = devices["integration"]
     (config / "configuration.yaml").write_text(
-        f"http:\n  server_host: 127.0.0.1\n  server_port: {PORT}\n"
         # assist_pipeline: Home Assistant needs its requirements to describe its actions
         f"frontend:\nbrands:\nassist_pipeline:\n{integration}:\n",
         encoding="utf-8",
