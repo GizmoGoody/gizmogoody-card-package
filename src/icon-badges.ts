@@ -49,8 +49,9 @@ export const iconBadgeStyles = css`
   .icon-badge:not([data-placed]) {
     visibility: hidden;
   }
+  /* The ring is in the card's color: a card with a finish gives the finish's as --icon-badge-ring */
   .icon-badge.text {
-    border: 2px solid var(--ha-card-background, var(--card-background-color, #fff));
+    border: 2px solid var(--icon-badge-ring, var(--icon-badge-halo));
     border-radius: 50%;
     background: var(--icon-badge-color);
     color: #fff;
@@ -61,10 +62,10 @@ export const iconBadgeStyles = css`
     color: var(--icon-badge-color);
     filter: drop-shadow(0 0 1px var(--icon-badge-halo)) drop-shadow(0 0 2px var(--icon-badge-halo));
   }
-  .icon-badge.icon.dark {
+  .icon-badge.dark {
     --icon-badge-halo: rgba(0, 0, 0, 0.9);
   }
-  .icon-badge.icon.light {
+  .icon-badge.light {
     --icon-badge-halo: rgba(255, 255, 255, 0.95);
   }
   .icon-badge ha-icon {

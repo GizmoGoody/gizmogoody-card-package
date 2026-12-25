@@ -67,6 +67,9 @@
     const [icon, letter] = [getComputedStyle(connection), getComputedStyle(mode)];
     check("IB-2 look", icon.backgroundColor === "rgba(0, 0, 0, 0)" && icon.filter.includes("drop-shadow"), "an icon has a halo and no circle");
     check("IB-2 look", letter.borderRadius === "50%" && letter.borderTopWidth === "2px" && mode.offsetWidth === 18, "a letter is in an 18 px circle with a 2 px ring");
+    const dark = placeCard("a dark finish", { entity: "light.desk", name: "Desk", style: { finish: "night" } }, makeHass());
+    await until(() => badges(dark).mode?.dataset.placed !== undefined);
+    check("IB-2 look", getComputedStyle(badges(dark).mode).borderTopColor === "rgb(16, 20, 28)", `the ring is in the finish's color (${getComputedStyle(badges(dark).mode).borderTopColor})`);
     check("IB-3 contrast", contrast(letter.color, letter.backgroundColor) >= 4.5, `a letter is readable (${contrast(letter.color, letter.backgroundColor).toFixed(1)}:1)`);
     const only = placeCard("only when not connected", { entity: "light.desk", badges: { connection: "disconnected" } }, makeHass());
     const off = placeCard("not connected", { entity: "light.shelf", badges: { connection: "disconnected" } }, makeHass());
