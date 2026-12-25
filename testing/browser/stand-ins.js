@@ -864,7 +864,8 @@ customElements.define(
     change(value) {
       this.dispatchEvent(
         new CustomEvent("config-changed", {
-          detail: { config: { ...this._config, ...value } },
+          // With any change, Home Assistant's form also sends these defaults of its own
+          detail: { config: { vertical: false, features_position: "bottom", ...this._config, ...value } },
           bubbles: true,
           composed: true,
         }),

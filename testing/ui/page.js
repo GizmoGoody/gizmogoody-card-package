@@ -84,7 +84,8 @@
   const lovelace = () => deep(document, "hui-root")[0]?.lovelace;
 
   const tileOf = (card) => deep(card, "hui-tile-card")[0];
-  const featuresShown = (card) => deep(tileOf(card), "hui-card-feature").filter(isShown);
+  // A feature's element has no box of its own: what it draws does
+  const featuresShown = (card) => deep(tileOf(card), "hui-card-feature").filter((el) => isShown(el) || deep(el, "*").some(isShown));
 
   /** Show the card, once its tile card has drawn. */
   async function show(config, { type = TYPE, states } = {}) {
@@ -159,7 +160,10 @@
       const count = (n, what) => until(() => featuresShown(card).length === n, `${what} (${featuresShown(card).length} features show)`);
       const name = () => tileOf(card).shadowRoot.querySelector("ha-tile-info");
       await count(0, "the collapsed view at load");
+      let heard = 0;
+      card.addEventListener("ll-custom", () => heard++, true);
       await realClick(name());
+      await until(() => heard, "the tile card to pass the tap on");
       await count(1, "the compact view after a tap");
       await sleep(400);
       await realClick(name(), 2);

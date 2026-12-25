@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CardMemory, cardActionFrom, cardActionOf, checkInteractions, doesAny, featuresIn, fromInteractions, inCompact, latestOf,
-  menuName, minimalInteractions, nextView, noteFeatures, setCompact, toInteractions, VIEW_ACTIONS, VIEW_DEFAULTS,
+  menuName, minimalInteractions, minimalTile, nextView, noteFeatures, setCompact, toInteractions, VIEW_ACTIONS, VIEW_DEFAULTS,
   withCardActions, withInteractions, withoutOptions, type Config, type Interactions,
 } from "../../src/index";
 
@@ -104,6 +104,14 @@ describe("saving interactions", () => {
   it("keeps the card's actions when the menus are not there", () => {
     const before = { tap_action: { action: "view-cycle" } };
     expect(fromInteractions({ name: "New" }, before, SPEC)).toEqual({ name: "New", ...before });
+  });
+});
+
+describe("the tile card's options", () => {
+  it("are left out at their defaults, or at the card's own", () => {
+    expect(minimalTile({ vertical: false, features_position: "bottom", features: [], name: "x" })).toEqual({ name: "x" });
+    expect(minimalTile({ features_position: "bottom" }, { features_position: "inline" })).toEqual({ features_position: "bottom" });
+    expect(minimalTile({ features_position: "inline", vertical: true }, { features_position: "inline" })).toEqual({ vertical: true });
   });
 });
 

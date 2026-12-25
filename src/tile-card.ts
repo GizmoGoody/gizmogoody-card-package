@@ -1,6 +1,6 @@
 // Home Assistant's tile card inside a card: loaded on demand, and given its
 // configuration so that each view gets its own features.
-import { keyOf, type Config, type HomeAssistant } from "./ha.js";
+import { keyOf, same, type Config, type HomeAssistant } from "./ha.js";
 
 export type TileCard = HTMLElement & {
   hass?: HomeAssistant;
@@ -10,6 +10,19 @@ export type TileCard = HTMLElement & {
   setConfig(config: Config): void;
   getGridOptions?(): Config;
 };
+
+/**
+ * The configuration without the tile card's options at their defaults. Home
+ * Assistant's editor adds some of them with any change (vertical: false and
+ * features_position: bottom). defaults are the card's own, where they differ.
+ */
+export function minimalTile(config: Config, defaults: Config = {}): Config {
+  const out = { ...config };
+  for (const [name, value] of Object.entries({ vertical: false, features_position: "bottom", ...defaults }))
+    if (same(out[name], value)) delete out[name];
+  if (Array.isArray(out.features) && !out.features.length) delete out.features;
+  return out;
+}
 
 /** The tile card inside a card. ready is called once it is there, so the card draws itself again with element. */
 export class InnerTile {

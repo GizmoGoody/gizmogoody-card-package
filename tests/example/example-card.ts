@@ -6,7 +6,7 @@ import {
   COMPACT_FIELD, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
   doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fire, fromForm,
   groupOf, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
-  minimalOptions, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, setCompact, showField,
+  minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, setCompact, showField,
   showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
   type Config, type HomeAssistant, type Interactions, type OptionGroup, type OptionGroups, type TileEditor, type View,
 } from "../../src/index";
@@ -43,7 +43,7 @@ const tileConfig = (config: Config): Config => {
   return tile;
 };
 const minimal = (config: Config): Config => {
-  const out = minimalInteractions(minimalOptions(config, GROUPS), INTERACTIONS);
+  const out = minimalTile(minimalInteractions(minimalOptions(config, GROUPS), INTERACTIONS));
   if (out.features) out.features = minimalFeatures(out.features, SETTINGS);
   return out;
 };
