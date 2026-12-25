@@ -3,6 +3,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { readableOn } from "./contrast.js";
 import type { Config } from "./ha.js";
 import { menuField } from "./menus.js";
 import type { OptionSpec } from "./options.js";
@@ -92,21 +93,6 @@ export const iconBadge = (
         >${badge.icon ? html`<ha-icon aria-hidden="true" .icon=${badge.icon}></ha-icon>` : badge.text}</span
       >`
     : nothing;
-
-const channels = (color: string): number[] | undefined => {
-  const numbers = color.match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number);
-  if (!numbers || numbers.length < 3) return undefined;
-  if (color.startsWith("rgb")) return numbers.slice(0, 3).map((v) => v / 255);
-  return color.startsWith("color(srgb ") ? numbers.slice(0, 3) : undefined;
-};
-
-/** White, or black where white does not reach a contrast of 4.5:1 on a color (as a computed style gives it). */
-export function readableOn(color: string): "#fff" | "#000" {
-  const rgb = channels(color);
-  if (!rgb) return "#fff";
-  const [r, g, b] = rgb.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? "#fff" : "#000";
-}
 
 /**
  * Put the badges on the edge of the icon. frame is the element they are

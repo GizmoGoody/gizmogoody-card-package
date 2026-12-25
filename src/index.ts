@@ -1,6 +1,7 @@
 // Shared by every GizmoGoody Home Assistant card. A card supplies its own
 // labels, actions, text and features, and pins one version of this package.
 export * from "./console-badge.js";
+export * from "./contrast.js";
 export * from "./editor/features-sync.js";
 export * from "./editor/sections.js";
 export * from "./editor/tile-editor.js";

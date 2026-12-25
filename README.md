@@ -24,6 +24,7 @@ Pin one version, by its tag, in the card's `package.json`:
 | Options: errors, defaults | `src/options.ts` | Its groups, described once |
 | Menus and help, Features style, Show | `src/menus.ts` | Labels and help |
 | Icon badges, Connection badge | `src/icon-badges.ts` | What each badge says, and its color |
+| Readable colors on any background | `src/contrast.ts` | The colors, with a theme's variables resolved |
 | Interactions | `src/interactions.ts` | Its actions, and the default for each interaction |
 | Views, and what the browser remembers | `src/views.ts` | When a view changes by itself |
 | Tile card inside the card | `src/tile-card.ts` | The tile card's configuration |
