@@ -66,7 +66,9 @@
   const isShown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
 
   function stage() {
-    let el = document.getElementById("card-stage");
+    // Inside Home Assistant's own element, which gives everything in it its states, texts and formats
+    const home = document.querySelector("home-assistant").shadowRoot;
+    let el = home.getElementById("card-stage");
     if (!el) {
       el = document.createElement("div");
       el.id = "card-stage";
@@ -75,7 +77,7 @@
         display: "grid", gap: "12px", boxSizing: "border-box",
         background: "var(--primary-background-color)", color: "var(--primary-text-color)",
       });
-      document.body.append(el);
+      home.append(el);
     }
     return el;
   }

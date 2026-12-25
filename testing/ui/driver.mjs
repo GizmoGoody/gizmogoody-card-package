@@ -155,6 +155,18 @@ try {
       writeFileSync(join(outDir, `not-loaded-${label}.png`), Buffer.from(shot.data, "base64"));
       throw new Error(`Home Assistant or the ${label} card did not load: ${JSON.stringify(loaded)}`);
     }
+    // What is over the page (a dialog of Home Assistant's own)
+    await sleep(1500);
+    logs.push(`dialogs: ${await evaluate(`(() => {
+      const found = [];
+      const walk = (root) => { for (const el of root.querySelectorAll("*")) {
+        if (/dialog|toast/.test(el.localName)) found.push(el.localName + (el.open || el.hasAttribute("open") ? " (open)" : "") + ": " + (el.innerText ?? "").slice(0, 200));
+        if (el.shadowRoot) walk(el.shadowRoot);
+      } };
+      walk(document);
+      return found.join(" | ");
+    })()`)}`);
+    writeFileSync(join(outDir, `page-${label}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
     await evaluate(`window.cardUiOptions = ${JSON.stringify({ type, level })}`);
     for (const script of scripts) await evaluate(readFileSync(script, "utf8"));
   }
