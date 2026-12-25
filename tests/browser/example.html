@@ -7,6 +7,11 @@
 </style>
 <script src="../../testing/browser/stand-ins.js"></script>
 <script src="devices.js"></script>
+<script>
+  // The card's file can load before the dashboard offers Home Assistant's card helpers
+  const cardHelpers = window.loadCardHelpers;
+  delete window.loadCardHelpers;
+</script>
 <script src="../../testing/browser/load.js" data-card="example-card"></script>
 <script src="../../testing/browser/checks.js"></script>
 <script src="../../testing/browser/standard.js"></script>
@@ -17,6 +22,17 @@
   const config = { entity: "light.desk", features: [{ ...keys, views: { compact: true } }, { ...keys, show: "icons" }] };
 
   runChecks(async () => {
+    window.loadCardHelpers = cardHelpers;
+
+    // The progress bar follows its conditions from the first card on a page, without another update of Home Assistant
+    const bar = (entity) => Object.assign(document.createElement("example-bar"), { hass: { states: { "sensor.busy": { state: "working" }, "sensor.idle": { state: "idle" } } }, entity });
+    const [busy, idle] = [bar("sensor.busy"), bar("sensor.idle")];
+    document.getElementById("cards").append(busy, idle);
+    const drawn = (el) => !!deep(el, ".pb").length;
+    await wait(200);
+    check("PB-1 visibility", drawn(busy), "the bar shows while its conditions are met");
+    check("PB-1 visibility", !drawn(idle), "the bar is hidden while they are not");
+
     await standardChecks({
       product: "Example", device: "Example", domain: "demo", config, hass: makeHass(),
       options: { style: ["finish"], features_options: ["style"], badges: ["connection"], views: ["card_load"] },

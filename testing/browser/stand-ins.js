@@ -1023,10 +1023,21 @@ window.loadCardHelpers = async () => ({
     // A picture card brings hui-image with it, as in Home Assistant
     if (config.type === "picture-entity" && !customElements.get("hui-image"))
       setTimeout(() => window.defineHuiImage(), 10);
+    // Loaded on demand, as in Home Assistant: the first one is an element without its class yet
     if (config.type === "conditional") {
-      window.defineConditional();
       const card = document.createElement("hui-conditional-card");
-      card.setConfig(config);
+      if (customElements.get("hui-conditional-card")) {
+        card.setConfig(config);
+        return card;
+      }
+      setTimeout(() => window.defineConditional(), 10);
+      customElements.whenDefined("hui-conditional-card").then(() => {
+        const { hass } = card;
+        delete card.hass;
+        customElements.upgrade(card);
+        card.setConfig(config);
+        if (hass) card.hass = hass;
+      });
       return card;
     }
     return document.createElement(

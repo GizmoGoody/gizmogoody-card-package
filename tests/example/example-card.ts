@@ -6,7 +6,7 @@ import {
   COMPACT_FIELD, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
   doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fire, fromForm,
   groupOf, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
-  minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, setCompact, showField,
+  minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, setCompact, showField,
   showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
   type Config, type HomeAssistant, type Interactions, type OptionGroup, type OptionGroups, type TileEditor, type View,
 } from "../../src/index";
@@ -318,6 +318,22 @@ class ExampleKeysEditor extends LitElement {
   }
 }
 
+/** The progress bar on its own, shown while its entity is at work (state: working). */
+class ExampleBar extends LitElement {
+  static override styles = [progressStyles, css`
+    :host { display: block; }
+    .box { position: relative; height: 60px; border-radius: 12px; }
+  `];
+  private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".box"));
+  hass?: HomeAssistant;
+  entity = "";
+  protected override render(): TemplateResult {
+    this._progress.watch([{ condition: "state", entity: this.entity, state: "working" }], this.hass);
+    return html`<div class="box">${this._progress.render({ options: progressOptions({ enabled: true }), percent: 40, color: "#fa6831" })}</div>`;
+  }
+}
+
+define("example-bar", ExampleBar);
 define(TYPE, ExampleCard);
 define(`${TYPE}-editor`, ExampleCardEditor);
 define(KEYS_TYPE, ExampleKeys);

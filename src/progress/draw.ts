@@ -32,10 +32,14 @@ interface HomeAssistantLike {
   states: Record<string, unknown>;
 }
 
-type ConditionalCard = HTMLElement & { hass?: unknown; preview?: boolean; setConfig(config: unknown): void };
+type ConditionalCard = HTMLElement & {
+  hass?: unknown;
+  preview?: boolean;
+  updateComplete?: Promise<unknown>;
+  setConfig(config: unknown): void;
+};
 
 let helpers: CardHelpers | undefined;
-const helpersReady = typeof window !== "undefined" ? window.loadCardHelpers?.().then((h) => (helpers = h)) : undefined;
 
 /** The track's color: the bar's color or the track color, dimmed; none without a track. */
 export function trackColor(options: ProgressOptions, bar: string): string | undefined {
@@ -119,20 +123,31 @@ export class ProgressBorder implements ReactiveController {
     const probe = this._probe;
     if (probe && hass && probe.hass !== hass) {
       probe.hass = hass;
-      // The first result: the conditional card sets hidden only when it changes
-      (probe as { updateComplete?: Promise<unknown> }).updateComplete?.then(() => {
-        if (probe === this._probe) this._setVisible(!probe.hasAttribute("hidden"));
-      });
+      void this._firstResult(probe);
     }
+  }
+
+  /**
+   * The conditional card sets hidden only when it changes, so its first
+   * result is read. Home Assistant loads that card on demand: until then the
+   * probe is an element without its class, which has nothing to say.
+   */
+  private async _firstResult(probe: ConditionalCard): Promise<void> {
+    await customElements.whenDefined(probe.localName);
+    await probe.updateComplete;
+    if (probe === this._probe) this._setVisible(!probe.hasAttribute("hidden"));
   }
 
   private _makeProbe(conditions: unknown[]): ConditionalCard | undefined {
     if (!helpers) {
-      if (!this._waiting) {
+      // Not shown until the conditions are known
+      this._setVisible(false);
+      if (!this._waiting && window.loadCardHelpers) {
+        // Asked for here, not when the card's file loads: the dashboard may not offer them yet by then
         this._waiting = true;
-        helpersReady?.then(() => {
+        void window.loadCardHelpers().then((loaded) => {
+          helpers = loaded;
           this._waiting = false;
-          this._probe = undefined;
           this.host.requestUpdate();
         });
       }
@@ -145,7 +160,9 @@ export class ProgressBorder implements ReactiveController {
     }) as ConditionalCard;
     probe.preview = false;
     // The conditional card hides itself (its hidden attribute) while the conditions are not met
-    new MutationObserver(() => this._setVisible(!probe.hasAttribute("hidden"))).observe(probe, {
+    new MutationObserver(() => {
+      if (probe === this._probe) this._setVisible(!probe.hasAttribute("hidden"));
+    }).observe(probe, {
       attributes: true,
       attributeFilter: ["hidden"],
     });
