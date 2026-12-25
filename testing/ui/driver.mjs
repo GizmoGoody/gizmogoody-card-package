@@ -36,6 +36,8 @@ let chromeExit = null;
 browser.on("exit", (code, signal) => { chromeExit = `exited with ${code ?? signal}`; });
 
 let socket;
+// What the page says and where it goes, for console.log
+const logs = [];
 try {
   let page;
   // A busy runner can take well over 30 seconds to start Chrome
@@ -57,7 +59,6 @@ try {
   });
   let nextId = 0;
   const pending = new Map();
-  const logs = [];
   socket.onmessage = (message) => {
     const data = JSON.parse(message.data);
     if (data.id && pending.has(data.id)) {
@@ -67,6 +68,10 @@ try {
       else resolve(data.result);
     } else if (data.method === "Runtime.consoleAPICalled") {
       logs.push(`${data.params.type}: ${data.params.args.map((a) => a.value ?? a.description).join(" ")}`);
+    } else if (data.method === "Page.frameNavigated" && !data.params.frame.parentId) {
+      logs.push(`navigated: ${data.params.frame.url}`);
+    } else if (data.method === "Page.frameRequestedNavigation" || data.method === "Page.frameScheduledNavigation") {
+      logs.push(`asked to navigate: ${data.params.reason} ${data.params.url}`);
     } else if (data.method === "Runtime.exceptionThrown") {
       const d = data.params.exceptionDetails;
       logs.push(`exception: ${d.exception?.description ?? d.exception?.value ?? d.text} at ${d.url ?? ""}:${d.lineNumber}`);
@@ -241,12 +246,12 @@ try {
     }
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
   }
-  writeFileSync(join(outDir, "console.log"), logs.join("\n"));
   console.log(JSON.stringify(report.map(({ name, ok, detail }) => ({ name, ok, detail })), null, 2));
 } catch (err) {
   writeFileSync(join(outDir, "report.json"), JSON.stringify([{ name: "driver", ok: false, detail: String(err?.stack ?? err) }], null, 2));
   console.error(err);
 } finally {
+  writeFileSync(join(outDir, "console.log"), logs.join("\n"));
   socket?.close();
   browser.kill();
 }

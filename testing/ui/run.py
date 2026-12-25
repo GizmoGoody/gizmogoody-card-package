@@ -204,7 +204,8 @@ if __name__ == "__main__":
             print(code)
             code = 1
     if code:
-        for path in Path.cwd().glob("*/home-assistant.log"):
-            print(f"--- {path}")
-            print(path.read_text(encoding="utf-8")[-6000:])
+        for name in ("console.log", "home-assistant.log"):
+            for path in Path.cwd().glob(f"*/{name}"):
+                print(f"--- {path}")
+                print(path.read_text(encoding="utf-8")[-6000:])
     sys.exit(code)
