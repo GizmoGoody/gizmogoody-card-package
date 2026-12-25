@@ -3,6 +3,7 @@
 // conditions with Home Assistant's own conditional card.
 import { html, nothing, svg, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
+import type { CardHelpers } from "../ha.js";
 import { barOf, spokeCircle, textPlace, textSide, type Bar, type Box } from "./geometry.js";
 import { effectsOf, isSide, textColor, textItems, toCssColor, type Effects, type ProgressOptions } from "./options.js";
 
@@ -32,16 +33,6 @@ interface HomeAssistantLike {
 }
 
 type ConditionalCard = HTMLElement & { hass?: unknown; preview?: boolean; setConfig(config: unknown): void };
-
-interface CardHelpers {
-  createCardElement(config: Record<string, unknown>): HTMLElement;
-}
-
-declare global {
-  interface Window {
-    loadCardHelpers?: () => Promise<CardHelpers>;
-  }
-}
 
 let helpers: CardHelpers | undefined;
 const helpersReady = typeof window !== "undefined" ? window.loadCardHelpers?.().then((h) => (helpers = h)) : undefined;
