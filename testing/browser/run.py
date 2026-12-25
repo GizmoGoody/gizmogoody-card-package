@@ -75,6 +75,8 @@ def run_page(browser: str, page: Path, bundle: Path) -> tuple[str, str]:
 
 def main() -> int:
     """Run every page and print the results."""
+    # A Windows console's own encoding has no emoji, and a check's text can
+    sys.stdout.reconfigure(encoding="utf-8")
     root = Path.cwd()
     if len(sys.argv) > 1:
         bundle = Path(sys.argv[1])
