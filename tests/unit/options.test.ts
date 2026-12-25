@@ -52,6 +52,9 @@ describe("errors", () => {
     const settings: OptionGroup = { show: showOption("icons") };
     expect(() => checkGroup({ type: "custom:x", show: "names" }, settings, "", ["type"])).not.toThrow();
     expect(() => checkGroup({ show: "all" }, settings)).toThrow("Unknown show: all. Use icons, names or both");
+    expect(() => checkGroup(undefined, settings, "views")).not.toThrow();
+    for (const wrong of ["both", null, ["show"]])
+      expect(() => checkGroup(wrong, settings, "views")).toThrow(/^views must be a group with /);
   });
 });
 

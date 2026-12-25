@@ -74,9 +74,12 @@ function wrongPart(value: unknown, spec: OptionSpec): { value: unknown } | undef
 /**
  * Check a set of options; a wrong one throws, naming what it can be.
  * path is where they are (such as style, or members[1].style); known are
- * other names allowed there (such as a feature's type).
+ * other names allowed there (such as a feature's type). A group that is not
+ * set is fine; anything else that is not a group throws too.
  */
-export function checkGroup(given: Config, group: OptionGroup, path = "", known: string[] = []): void {
+export function checkGroup(given: unknown, group: OptionGroup, path = "", known: string[] = []): void {
+  if (given === undefined) return;
+  if (!isGroup(given)) throw new Error(`${path || "The options"} must be a group with ${orList(Object.keys(group))}`);
   const at = (name: string) => (path ? `${path}.${name}` : name);
   for (const [name, value] of Object.entries(given)) {
     if (known.includes(name)) continue;
@@ -105,11 +108,7 @@ export function checkOptions(
   for (const name of Object.keys(config))
     if (!names.includes(name) && prefixes.some((prefix) => name.startsWith(prefix)))
       throw new Error(`Unknown option: ${at(name)}. Use ${orList(names)}`);
-  for (const [name, group] of Object.entries(groups)) {
-    if (config[name] === undefined) continue;
-    if (!isGroup(config[name])) throw new Error(`${at(name)} must be a group with ${orList(Object.keys(group))}`);
-    checkGroup(config[name], group, at(name));
-  }
+  for (const [name, group] of Object.entries(groups)) checkGroup(config[name], group, at(name));
 }
 
 /** Options without those at their defaults and those that do nothing. */
