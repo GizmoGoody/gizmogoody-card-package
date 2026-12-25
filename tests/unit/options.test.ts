@@ -102,6 +102,8 @@ describe("menus", () => {
     expect(faceOf("icons", "mdi:x")).toEqual({ icon: true, name: false });
     expect(faceOf("icons")).toEqual({ icon: false, name: true });
     expect(faceOf("both", "mdi:x")).toEqual({ icon: true, name: true });
+    expect(faceOf("names", "mdi:x", { named: false })).toEqual({ icon: true, name: false });
+    expect(faceOf("icons", "mdi:x", { alwaysNamed: true })).toEqual({ icon: true, name: true });
   });
 });
 
