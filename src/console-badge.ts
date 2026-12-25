@@ -1,0 +1,37 @@
+/**
+ * GizmoGoody console badge, shared by every GizmoGoody card.
+ * Prints a collapsed console group: [icon + name][version] by GizmoGoody,
+ * with the description and links inside (Issues, or Discussions for a card
+ * that takes feedback there). Colors are the original Touchpad Card
+ * navy (#001689) and silver (#9ea1a2).
+ */
+export interface BadgeInfo {
+  icon: string;
+  name: string;
+  version: string;
+  description: string;
+  repo: string; // GitHub repository name under GizmoGoody, for example "touchpad-card"
+  feedback?: "issues" | "discussions"; // where to ask about the card: Issues (the default) or Discussions
+}
+
+const NAVY = "#001689";
+const SILVER = "#9ea1a2";
+const BASE = "font-family: DejaVu Sans, Verdana, Geneva, sans-serif; padding: 2px 6px; text-shadow: 0 1px 0 rgba(1, 1, 1, 0.3);";
+
+export function printBadge(info: BadgeInfo): void {
+  const url = `https://github.com/GizmoGoody/${info.repo}`;
+  console.groupCollapsed(
+    `%c${info.icon} ${info.name}%cv${info.version}%c by GizmoGoody`,
+    `${BASE} background-color: ${NAVY}; color: ${SILVER}; border-radius: 999px 0 0 999px; padding-left: 10px;`,
+    `${BASE} background-color: ${SILVER}; color: ${NAVY}; border-radius: 0 999px 999px 0; padding-right: 10px; font-weight: bold;`,
+    "font-style: italic; color: inherit;"
+  );
+  console.log(`%cDescription:%c ${info.description}`, "font-weight: bold;", "font-weight: normal;");
+  console.log(`%cGitHub:%c ${url}`, "font-weight: bold;", "font-weight: normal;");
+  if (info.feedback === "discussions") {
+    console.log(`%cDiscussions:%c ${url}/discussions`, "font-weight: bold;", "font-weight: normal;");
+  } else {
+    console.log(`%cReport an issue:%c ${url}/issues`, "font-weight: bold;", "font-weight: normal;");
+  }
+  console.groupEnd();
+}

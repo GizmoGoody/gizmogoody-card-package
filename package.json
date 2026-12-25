@@ -1,0 +1,28 @@
+{
+  "name": "@gizmogoody/card-package",
+  "version": "0.1.0-alpha.1",
+  "description": "Shared code and tests for GizmoGoody Home Assistant cards.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "sideEffects": false,
+  "files": ["dist", "testing"],
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "lit": "^3.0.0"
+  },
+  "devDependencies": {
+    "lit": "3.3.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GizmoGoody/gizmogoody-card-package.git"
+  }
+}
