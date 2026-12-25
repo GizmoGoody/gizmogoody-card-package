@@ -75,7 +75,8 @@ def make_config(config: Path, devices: dict[str, Any], card: Path, baseline: Pat
     integration = devices["integration"]
     (config / "configuration.yaml").write_text(
         f"http:\n  server_host: 127.0.0.1\n  server_port: {PORT}\n"
-        f"frontend:\nbrands:\n{integration}:\n",
+        # assist_pipeline: Home Assistant needs its requirements to describe its actions
+        f"frontend:\nbrands:\nassist_pipeline:\n{integration}:\n",
         encoding="utf-8",
     )
     folder = config / "custom_components" / integration

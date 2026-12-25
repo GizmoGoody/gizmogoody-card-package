@@ -116,7 +116,9 @@ try {
     hassUrl: base, clientId: `${base}/`, expires: Date.now() + 86400000, refresh_token: "",
   };
   await send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `localStorage.setItem("hassTokens", ${JSON.stringify(JSON.stringify(tokens))});`,
+    // No service worker: the frontend reloads the page once it is installed
+    source: `localStorage.setItem("hassTokens", ${JSON.stringify(JSON.stringify(tokens))});
+      delete Navigator.prototype.serviceWorker;`,
   });
   // Opens the dashboard with a card file loaded (from the address the test
   // serves it at: current Home Assistant opens its Home dashboard, which
