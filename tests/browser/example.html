@@ -86,7 +86,7 @@
     const settings = placeEditor(document.createElement("example-keys-editor"), { type: "custom:example-keys", show: "names" }, makeHass());
     await wait(20);
     const form = () => deep(settings, "ha-form")[0];
-    check("FE-1 settings", form().helper("show") === "Names: each key shows its name.", "only the chosen option's help shows");
+    check("FE-1 settings", form().helper("show") === "What each key shows. Names: each key shows its name.", "what the menu is for, then only the chosen option's help");
     form().edit({ show: "both", compact: true });
     check("FE-1 settings", same(settings.sent.at(-1), { type: "custom:example-keys", views: { compact: true } }), `defaults are left out (${JSON.stringify(settings.sent.at(-1))})`);
 
