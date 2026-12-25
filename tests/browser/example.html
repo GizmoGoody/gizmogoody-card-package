@@ -33,6 +33,10 @@
     window.check = reported;
     check("STD skip", ran.length === 0 && document.querySelectorAll("example-card").length === before, `checks left out neither run nor place a card (${ran.join(", ") || "none ran"})`);
 
+    const brand = document.createElement("ha-domain-icon");
+    brand.setAttribute("domain", "demo");
+    check("Stand-ins", brand.domain === "demo", "a brand icon's domain can be set as an attribute");
+
     // The badges: their corners, a circle only behind a letter, and the connection as chosen
     const badges = (card) => Object.fromEntries(deep(card, ".icon-badge").map((el) => [el.dataset.badge, el]));
     const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };

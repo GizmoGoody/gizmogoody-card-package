@@ -943,6 +943,13 @@ customElements.define("ha-form", class extends HTMLElement {
   }
 });
 customElements.define("ha-expansion-panel", class extends HTMLElement {});
+// Its domain can be set as an attribute or a property, as on Home Assistant's
+customElements.define("ha-domain-icon", class extends HTMLElement {
+  static observedAttributes = ["domain"];
+  attributeChangedCallback(_name, _old, value) {
+    this.domain = value ?? undefined;
+  }
+});
 customElements.define("ha-button", class extends HTMLElement {
   connectedCallback() {
     this.setAttribute("role", "button");
