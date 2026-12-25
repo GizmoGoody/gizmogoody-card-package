@@ -42,6 +42,10 @@ on:
         description: A tag or commit of the card to compare the gallery with, card by card
         type: string
         default: ""
+      home-assistant:
+        description: A Home Assistant version; without it, the newest release
+        type: string
+        default: ""
       python-version:
         type: string
         default: "3.14"
@@ -104,13 +108,15 @@ jobs:
       - name: Install Home Assistant
         env:
           TESTING: ${{ github.workspace }}/card/${{ inputs.package-path }}/testing/ui
+          VERSION: ${{ inputs.home-assistant }}
         run: |
           echo "PYTHONPATH=$TESTING" >> "$GITHUB_ENV"
-          # The newest release, unless the integration's own tests ask for another
           if [ "${{ inputs.integration-tests }}" = true ] && [ -f work/requirements_test.txt ]; then
             pip install -q -r work/requirements_test.txt
           fi
           pip install -q --upgrade pytest-homeassistant-custom-component
+          # The test package can be months behind; the cards are to be tested with the newest release (or the one asked for)
+          pip install -q --upgrade "homeassistant${VERSION:+==$VERSION}"
           python "$TESTING/requirements.py" work/custom_components > requirements.txt
           cat requirements.txt
           pip install -q -r requirements.txt
@@ -128,7 +134,7 @@ jobs:
 
       - name: Keep the pictures and the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: card-ui-${{ inputs.card }}-${{ inputs.level }}
           path: ui-results

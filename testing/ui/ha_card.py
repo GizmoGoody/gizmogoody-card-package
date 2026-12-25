@@ -28,12 +28,10 @@ from typing import Any
 
 import pytest
 from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 HERE = Path(__file__).parent
 TIMEOUT = 300
@@ -53,6 +51,10 @@ def add_device(
     entities: {entity_id: (state, attributes)}. keys: the translation key of
     each entity that has one. Returns the device's id.
     """
+    # Here, not above: pytest loads this file before that package's own
+    # plugin, which has to be the first to load the recorder
+    from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: PLC0415
+
     entry = MockConfigEntry(domain=integration, title=name)
     entry.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(
@@ -90,6 +92,8 @@ def card_page(
     """Run page test files, from the test's own folder, in Home Assistant's frontend."""
 
     async def run(*scripts: str) -> None:
+        from homeassistant.components.http import StaticPathConfig  # noqa: PLC0415
+
         # Past onboarding, so the frontend opens the dashboard
         hass_storage["onboarding"] = {
             "version": 4,

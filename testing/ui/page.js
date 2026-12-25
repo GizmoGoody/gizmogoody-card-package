@@ -114,7 +114,7 @@
   }
   const tileEditorIn = (editor) =>
     until(
-      () => deep(editor, "*").find((el) => el.localName.endsWith("tile-card-editor") || el.localName.endsWith("tile-editor") && el.shadowRoot?.querySelector("ha-form")),
+      () => deep(editor, "*").find((el) => /tile(-card)?-editor$/.test(el.localName)),
       "the tile card's editor",
     ).then(async (el) => {
       await until(() => el.shadowRoot?.querySelector("ha-form"), "the tile card editor's form");

@@ -127,7 +127,7 @@ window.rowsHeight = (rows) => rows * 56 + (rows - 1) * 8;
 window.tileOf = (card) => deep(card, "hui-tile-card")[0];
 /** The features the card shows now. */
 window.featuresShown = (card) => deep(tileOf(card), "hui-card-feature").filter((el) => el.getClientRects().length);
-window.tileEditorOf = (editor) => deep(editor, "*").find((el) => el.localName.endsWith("tile-card-editor"));
+window.tileEditorOf = (editor) => deep(editor, "*").find((el) => /tile(-card)?-editor$/.test(el.localName));
 
 /** The calls made since a mark (hass.calls.length). */
 window.callsSince = (hass, mark) => hass.calls.slice(mark);

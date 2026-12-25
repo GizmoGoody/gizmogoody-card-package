@@ -1,2 +1,73 @@
 # gizmogoody-card-package
+
 Shared code and tests for GizmoGoody Home Assistant cards. Not a card to install.
+
+The code is built into each card, so people who use a card install nothing extra. The tests run only on GitHub.
+
+## Use it in a card
+
+Pin one version, by its tag, in the card's `package.json`:
+
+```json
+"dependencies": {
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.1",
+  "lit": "3.3.1"
+}
+```
+
+[`tests/example/example-card.ts`](tests/example/example-card.ts) is a small card made of every part below.
+
+| Part | In | What the card supplies |
+| --- | --- | --- |
+| Console badge | `src/console-badge.ts` | Name, version, description, repository |
+| Progress bar and its editor | `src/progress/` | Defaults, its own color and text items |
+| Options: errors, defaults | `src/options.ts` | Its groups, described once |
+| Menus and help, Features style, Show | `src/menus.ts` | Labels and help |
+| Icon badges, Connection badge | `src/icon-badges.ts` | What each badge says, and its color |
+| Interactions | `src/interactions.ts` | Its actions, and the default for each interaction |
+| Views, and what the browser remembers | `src/views.ts` | When a view changes by itself |
+| Tile card inside the card | `src/tile-card.ts` | The tile card's configuration |
+| Editor: tile card's options, device field, sections | `src/editor/` | Element name, device filter, product name |
+| Home Assistant types and helpers | `src/ha.ts` | |
+
+## Browser tests
+
+In `tests/browser/` of the card, a page loads the shared files, then runs the standard checks and the card's own. [`tests/browser/example.html`](tests/browser/example.html) is a complete page; in a card, the shared files are in `../../node_modules/@gizmogoody/card-package/testing/browser/`. The card adds its devices with `makeHassFrom`.
+
+```
+python node_modules/@gizmogoody/card-package/testing/browser/run.py
+```
+
+`standardChecks` has the checks every card takes (STD-1 to STD-11). A card for which one does not apply leaves it out with `skip`, and says why.
+
+## Real Home Assistant tests
+
+A card's `tests/ui/` has a Python test that makes its device, and a page test (see [`tests/ui/`](tests/ui)). Its workflow, `.github/workflows/ui.yml`:
+
+```yaml
+name: Real Home Assistant
+on:
+  push:
+    branches: ["**"]
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      level:
+        type: choice
+        options: [basic, detailed]
+permissions:
+  contents: read
+jobs:
+  ui:
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.1
+    with:
+      card: example-card
+      level: ${{ inputs.level || 'basic' }}
+```
+
+The basic test runs on every change and once a week. Start the detailed one by hand when a change calls for it, and before every stable release. With `integration`, the tests use the real integration; with `baseline-ref`, they compare the pictures with an earlier version of the card. The pictures are kept with each run.
+
+## Releases
+
+A new version is a new tag, `v` plus the version in `package.json`. A card changes version only when its own repository does.
