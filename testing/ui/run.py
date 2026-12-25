@@ -145,7 +145,8 @@ def main() -> int:
                 [sys.executable, "-m", "homeassistant", "--config", str(config)],
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                # Home Assistant installs what it needs in its virtual environment
+                env={**os.environ, "PYTHONUNBUFFERED": "1", "VIRTUAL_ENV": sys.prefix},
             )
             try:
                 wait_for("Home Assistant", lambda: call("/api/onboarding"), process, START_SECONDS)

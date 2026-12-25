@@ -76,14 +76,17 @@ jobs:
       - name: Install Home Assistant
         env:
           VERSION: ${{ inputs.home-assistant }}
-        run: pip install -q "homeassistant${VERSION:+==$VERSION}"
+        # Home Assistant starts only in a virtual environment or a container
+        run: |
+          python -m venv "$RUNNER_TEMP/home-assistant"
+          "$RUNNER_TEMP/home-assistant/bin/pip" install -q "homeassistant${VERSION:+==$VERSION}"
 
       - name: Run the tests
         env:
           TESTING: ${{ inputs.package-path }}/testing/ui
           CARD: ${{ inputs.card }}
           LEVEL: ${{ inputs.level }}
-        run: python "$TESTING/run.py" "$CARD" --file "$CARD_FILE" --level "$LEVEL" ${BASELINE_FILE:+--baseline "$BASELINE_FILE"}
+        run: '"$RUNNER_TEMP/home-assistant/bin/python" "$TESTING/run.py" "$CARD" --file "$CARD_FILE" --level "$LEVEL" ${BASELINE_FILE:+--baseline "$BASELINE_FILE"}'
 
       - name: Keep the pictures and the report
         if: always()
