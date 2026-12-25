@@ -152,6 +152,13 @@ def main() -> int:
             try:
                 wait_for("Home Assistant", lambda: call("/api/onboarding"), process, START_SECONDS)
                 token = log_in()
+                # It answers before it is ready, and pages opened before that load again
+                wait_for(
+                    "Home Assistant to finish starting",
+                    lambda: call("/api/config", token=token)["state"] == "RUNNING",
+                    process,
+                    START_SECONDS,
+                )
                 wanted = {entity for d in devices["devices"] for entity in d["entities"]}
                 wait_for(
                     "the devices",
