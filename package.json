@@ -6,16 +6,23 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "sideEffects": false,
-  "files": ["dist", "testing"],
+  "files": [
+    "dist",
+    "testing"
+  ],
   "scripts": {
     "build": "tsc",
     "prepare": "tsc",
-    "test": "vitest run"
+    "typecheck": "tsc -p tests/tsconfig.json",
+    "test": "vitest run",
+    "example": "esbuild tests/example/example-card.ts --bundle --format=esm --outfile=results/example-card.js",
+    "test:browser": "python testing/browser/run.py results/example-card.js"
   },
   "peerDependencies": {
     "lit": "^3.0.0"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "lit": "3.3.1",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

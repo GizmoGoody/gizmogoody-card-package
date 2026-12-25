@@ -1,0 +1,325 @@
+// A small card made of the package's parts, for the package's own tests. It
+// also shows how a card uses them.
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  amongFeatures, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, checkInteractions, checkOptions,
+  COMPACT_FIELD, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
+  doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fire, fromForm,
+  groupOf, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
+  minimalOptions, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, setCompact, showField,
+  showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
+  type Config, type HomeAssistant, type Interactions, type OptionGroup, type OptionGroups, type TileEditor, type View,
+} from "../../src/index";
+
+const TYPE = "example-card";
+const KEYS_TYPE = "example-keys";
+const KEYS_EDITOR_TYPE = "example-keys-editor";
+const DOMAIN = "demo";
+
+// The card's options, described once
+const FINISHES: [string, string][] = [["none", "None (theme)"], ["night", "Night"], ["snow", "Snow"]];
+const GROUPS: OptionGroups = {
+  style: { finish: { choices: FINISHES, default: "none" } },
+  features_options: { style: { ...featuresStyleOption, needs: (c) => (c.style?.finish ?? "none") !== "none" } },
+  badges: { connection: connectionBadgeOption },
+  views: { card_load: { ...cardLoadOption, choices: CARD_LOADS } },
+};
+const KEYS: OptionGroup = { show: showOption("both") };
+const SETTINGS = { [`custom:${KEYS_TYPE}`]: KEYS };
+const INTERACTIONS: Interactions = {
+  actions: { ...VIEW_ACTIONS, "toggle-light": { label: "Toggle light", help: "Turns the light on or off." } },
+  defaults: VIEW_DEFAULTS,
+};
+
+const lightOf = (hass: HomeAssistant | undefined, device: string): string | undefined =>
+  Object.values(hass?.entities ?? {}).find((e) => e.device_id === device && e.entity_id.startsWith("light."))?.entity_id;
+const sensorOf = (hass: HomeAssistant | undefined, entity: string): string | undefined => {
+  const device = hass?.entities?.[entity]?.device_id;
+  return Object.values(hass?.entities ?? {}).find((e) => e.device_id === device && e.entity_id.startsWith("binary_sensor."))?.entity_id;
+};
+const tileConfig = (config: Config): Config => {
+  const tile: Config = { ...config, type: "tile" };
+  for (const group of Object.keys(GROUPS)) delete tile[group];
+  return tile;
+};
+const minimal = (config: Config): Config => {
+  const out = minimalInteractions(minimalOptions(config, GROUPS), INTERACTIONS);
+  if (out.features) out.features = minimalFeatures(out.features, SETTINGS);
+  return out;
+};
+
+class ExampleCard extends LitElement {
+  static override styles = [
+    iconBadgeStyles,
+    css`
+      :host { display: block; height: 100%; }
+      .frame { position: relative; height: 100%; }
+      .night { --ha-card-background: #10141c; --primary-text-color: #fff; --secondary-text-color: #c5cad3; }
+      .snow { --ha-card-background: #fafafa; --primary-text-color: #111; --secondary-text-color: #444; }
+    `,
+  ];
+
+  private _hass?: HomeAssistant;
+  private _config?: Config;
+  private _view: View = "collapsed";
+  private _tile = new InnerTile(() => this.requestUpdate());
+  private _tapAt?: { x: number; y: number };
+
+  static getConfigElement(): HTMLElement {
+    return document.createElement(`${TYPE}-editor`);
+  }
+
+  static getStubConfig(hass: HomeAssistant): Config {
+    return { entity: Object.keys(hass.states).find((id) => id.startsWith("light.")) ?? "", features: [{ type: `custom:${KEYS_TYPE}` }] };
+  }
+
+  constructor() {
+    super();
+    this.addEventListener("pointerdown", (ev) => (this._tapAt = { x: ev.clientX, y: ev.clientY }), true);
+    this.addEventListener("ll-custom", (ev) => {
+      const action = cardActionFrom(ev, INTERACTIONS);
+      if (!action) return;
+      ev.stopPropagation();
+      const at = this._tapAt;
+      this._tapAt = undefined;
+      const view = nextView(this._view, action);
+      if (!view) void this._hass!.callService("light", "toggle", { entity_id: this._config!.entity });
+      else if (!at || !amongFeatures(this._tile.element, at)) this._setView(view);
+    });
+  }
+
+  setConfig(config: Config): void {
+    if (!config?.entity) throw new Error("Choose a light");
+    checkOptions(config, GROUPS, { prefixes: ["finish"] });
+    checkInteractions(config, INTERACTIONS);
+    this._config = config;
+    this._view = this._memory.load(
+      optionsOf(config, "views", GROUPS).card_load,
+      doesAny(config, Object.keys(VIEW_ACTIONS), INTERACTIONS),
+    );
+    this._configure();
+  }
+
+  set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._tile.hass = hass;
+    this.requestUpdate();
+  }
+
+  private get _memory(): CardMemory {
+    return new CardMemory(TYPE, this._config!.entity);
+  }
+
+  private _setView(view: View): void {
+    this._view = view;
+    this._memory.write({ view });
+    this._configure();
+  }
+
+  private _configure(): void {
+    const config = this._config!;
+    this._tile.configure({
+      ...withCardActions(tileConfig(config), config, INTERACTIONS),
+      features: featuresIn(this._view, config.features),
+    });
+    this.requestUpdate();
+  }
+
+  getCardSize(): number {
+    return 1 + (this._config?.features?.length ?? 0);
+  }
+
+  getGridOptions(): Config {
+    return { ...this._tile.element?.getGridOptions?.(), rows: "auto", min_rows: undefined };
+  }
+
+  protected override render(): TemplateResult | typeof nothing {
+    const config = this._config, hass = this._hass;
+    if (!config || !hass) return nothing;
+    const finish: string = optionsOf(config, "style", GROUPS).finish;
+    const surface = finish === "night" ? "dark" : finish === "snow" ? "light" : "theme";
+    const connected = hass.states[sensorOf(hass, config.entity) ?? ""]?.state === "on";
+    return html`<div class="frame ${finish}">
+      ${this._tile.element}
+      ${iconBadge(
+        "connection",
+        showsConnection(optionsOf(config, "badges", GROUPS).connection, connected)
+          ? connected
+            ? { icon: "mdi:wifi", color: "var(--blue-color, #2196f3)", label: "Connected" }
+            : { icon: "mdi:wifi-off", color: "var(--secondary-text-color)", label: "Not connected" }
+          : undefined,
+        surface,
+      )}
+      ${iconBadge("mode", { text: "A", color: "var(--green-color, #4caf50)", label: "Mode: Automatic" }, surface)}
+    </div>`;
+  }
+
+  protected override updated(): void {
+    const tile = this._tile.element;
+    if (!tile) return;
+    void Promise.resolve(tile.updateComplete).then(() => {
+      const frame = this.renderRoot.querySelector<HTMLElement>(".frame");
+      if (frame) placeIconBadges(frame, tile.shadowRoot?.querySelector("ha-tile-icon"));
+    });
+  }
+}
+
+class ExampleCardEditor extends LitElement {
+  static override styles = editorStyles;
+
+  private _hass?: HomeAssistant;
+  private _config?: Config;
+  private _lovelace?: unknown;
+  private _tileEditor?: TileEditor;
+  private _loading?: Promise<void>;
+  private _states = new StatesProvider(this);
+
+  set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._states.states = hass.states;
+    if (this._tileEditor) this._tileEditor.hass = hass;
+    this.requestUpdate();
+  }
+
+  set lovelace(lovelace: unknown) {
+    this._lovelace = lovelace;
+    if (this._tileEditor) this._tileEditor.lovelace = lovelace;
+  }
+
+  setConfig(config: Config): void {
+    noteFeatures(this._config?.features, config.features);
+    this._config = config;
+    this._loading ??= this._load();
+    this._tileEditor?.setConfig(tileConfig(config));
+    this.requestUpdate();
+  }
+
+  private async _load(): Promise<void> {
+    const editor = await createTileEditor({ type: `${TYPE}-tile-editor`, entity: this._config!.entity, interactions: INTERACTIONS });
+    editor.addEventListener("config-changed", (ev) => {
+      ev.stopPropagation();
+      const own = Object.fromEntries(Object.keys(GROUPS).filter((k) => k in this._config!).map((k) => [k, this._config![k]]));
+      this._save({ ...(ev as CustomEvent).detail.config, ...own, type: this._config!.type });
+    });
+    if (this._lovelace) editor.lovelace = this._lovelace;
+    if (this._hass) editor.hass = this._hass;
+    editor.setConfig(tileConfig(this._config!));
+    this._tileEditor = editor;
+    this.requestUpdate();
+  }
+
+  private _save(config: Config): void {
+    this._config = minimal(config);
+    fire(this, "config-changed", { config: this._config });
+    this.requestUpdate();
+  }
+
+  private _group(name: string, field: Config): TemplateResult {
+    return html`<ha-form
+      id=${name}
+      .hass=${this._hass}
+      .schema=${[field]}
+      .data=${toForm(optionsOf(this._config, name, GROUPS), GROUPS[name])}
+      .computeLabel=${fieldLabel}
+      .computeHelper=${fieldHelper}
+      @value-changed=${(ev: CustomEvent) => {
+        ev.stopPropagation();
+        this._save({ ...this._config, [name]: { ...groupOf(this._config, name), ...fromForm(ev.detail.value, GROUPS[name]) } });
+      }}
+    ></ha-form>`;
+  }
+
+  protected override render(): TemplateResult | typeof nothing {
+    const config = this._config, hass = this._hass;
+    if (!config || !hass) return nothing;
+    const finish = optionsOf(config, "style", GROUPS).finish;
+    return html`
+      ${deviceField({
+        hass,
+        label: "Example",
+        filter: { entity: [{ domain: "light" }] },
+        entity: config.entity,
+        entityOf: (device) => lightOf(this._hass, device),
+        picked: (entity) => this._save({ ...this._config, entity }),
+      })}
+      ${this._tileEditor}
+      ${productSection(hass, DOMAIN, "Example", html`
+        ${innerSection("Style", this._group("style", menuField({
+          name: "finish", label: "Finish", choices: FINISHES, chosen: finish,
+          help: { none: "None (theme): the card looks as the theme has it.", night: "Night: a dark card.", snow: "Snow: a light card." },
+        })))}
+        ${innerSection("Badges", this._group("badges", connectionBadgeField(optionsOf(config, "badges", GROUPS).connection, "light")))}
+        ${finish === "none" ? nothing
+          : innerSection("Features", this._group("features_options", featuresStyleField(optionsOf(config, "features_options", GROUPS).style ?? DEFAULT_FEATURES_STYLE, "card")))}
+        ${innerSection("Views", this._group("views", cardLoadField(optionsOf(config, "views", GROUPS).card_load)))}
+      `)}`;
+  }
+}
+
+class ExampleKeys extends LitElement {
+  static override styles = css`
+    div { display: flex; gap: 8px; height: var(--feature-height, 42px); }
+    button { flex: 1; border: 0; border-radius: var(--feature-border-radius, 12px); background: rgba(127, 127, 127, 0.2); color: var(--primary-text-color); font: inherit; }
+  `;
+  hass?: HomeAssistant;
+  context?: { entity_id?: string };
+  private _config?: Config;
+
+  static getConfigElement(): HTMLElement {
+    return document.createElement(KEYS_EDITOR_TYPE);
+  }
+  static getStubConfig(): Config {
+    return { type: `custom:${KEYS_TYPE}` };
+  }
+  setConfig(config: Config): void {
+    this._config = config;
+    this.requestUpdate();
+  }
+  protected override render(): TemplateResult {
+    const key = (name: string, icon: string, action: string) => {
+      const face = faceOf(this._config?.show ?? "both", icon);
+      return html`<button
+        aria-label=${name}
+        title=${name}
+        @click=${() => this.hass?.callService("light", action, { entity_id: this.context?.entity_id })}
+      >${face.icon ? html`<ha-icon .icon=${icon}></ha-icon>` : nothing} ${face.name ? name : nothing}</button>`;
+    };
+    return html`<div>${key("On", "mdi:lightbulb-on", "turn_on")}${key("Off", "mdi:lightbulb-off", "turn_off")}</div>`;
+  }
+}
+
+class ExampleKeysEditor extends LitElement {
+  hass?: HomeAssistant;
+  private _config?: Config;
+  setConfig(config: Config): void {
+    const latest = latestOf(config);
+    this._config = latest ?? config;
+    if (latest) fire(this, "config-changed", { config: latest });
+    this.requestUpdate();
+  }
+  protected override render(): TemplateResult {
+    const show = this._config?.show ?? "both";
+    return html`<ha-form
+      .hass=${this.hass}
+      .schema=${[showField(show), COMPACT_FIELD]}
+      .data=${{ show, compact: inCompact(this._config) }}
+      .computeLabel=${fieldLabel}
+      .computeHelper=${fieldHelper}
+      @value-changed=${(ev: CustomEvent) => {
+        ev.stopPropagation();
+        const { compact, ...values } = ev.detail.value;
+        [this._config] = minimalFeatures([setCompact({ ...this._config, ...values }, compact)], SETTINGS) as Config[];
+        fire(this, "config-changed", { config: this._config });
+        this.requestUpdate();
+      }}
+    ></ha-form>`;
+  }
+}
+
+define(TYPE, ExampleCard);
+define(`${TYPE}-editor`, ExampleCardEditor);
+define(KEYS_TYPE, ExampleKeys);
+define(KEYS_EDITOR_TYPE, ExampleKeysEditor);
+(window.customCards ??= []).push({ type: TYPE, name: "Example", description: "An example.", preview: true });
+(window.customCardFeatures ??= []).push({ type: KEYS_TYPE, name: "Example keys", isSupported: () => true, configurable: true });
+printBadge({ icon: "🧪", name: "Example card", version: "0.0.0", description: "The package's example.", repo: "gizmogoody-card-package" });

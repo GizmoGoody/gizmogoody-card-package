@@ -1,0 +1,302 @@
+/**
+ * Helpers for a card's page tests, which run in Home Assistant's own page
+ * with its real frontend. A card's file registers tests, and pictures for
+ * the gallery:
+ *
+ *   cardUi.standard({ config, ... });               // the tests every card takes
+ *   cardUi.test("K-1 name", async () => { ... });   // on every run
+ *   cardUi.test("K-2 name", async () => { ... }, { detailed: true });  // only in the detailed test
+ *   cardUi.gallery(() => [{ name: "Night", config: { ... } }]);
+ *
+ * A test acts as a person does, or as the editor's form does (the same
+ * events), and throws when something is wrong. driver.mjs runs them.
+ */
+(() => {
+  const TYPE = window.cardUiOptions.type;
+  const LEVEL = window.cardUiOptions.level;
+  const tests = [];
+  let pictures = () => [];
+
+  const hass = () => document.querySelector("home-assistant").hass;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function until(check, what, ms = 10000) {
+    const end = Date.now() + ms;
+    let last;
+    while (Date.now() < end) {
+      try {
+        const value = await check();
+        if (value) return value;
+      } catch (err) {
+        last = err;
+      }
+      await sleep(50);
+    }
+    throw new Error(`Timed out waiting for ${what}${last ? ` (${last})` : ""}`);
+  }
+
+  // The same values: an object's keys in any order (the saved YAML keeps no order that matters), a list's in its own
+  const sorted = (value) =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === "object"
+        ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]))
+        : value;
+  const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+  function expect(ok, message) {
+    if (!ok) throw new Error(message);
+  }
+  function expectEqual(actual, expected, what) {
+    expect(same(actual, expected), `${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+
+  /** Every element matching a selector inside an element and its shadow trees. */
+  const deep = (root, selector, found = []) => {
+    for (const el of [...(root.shadowRoot ? root.shadowRoot.querySelectorAll("*") : []), ...root.querySelectorAll("*")]) {
+      if (el.matches(selector)) found.push(el);
+      if (el.shadowRoot) deepIn(el.shadowRoot, selector, found);
+    }
+    return found;
+  };
+  const deepIn = (root, selector, found) => {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.matches(selector)) found.push(el);
+      if (el.shadowRoot) deepIn(el.shadowRoot, selector, found);
+    }
+  };
+  const isShown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+
+  function stage() {
+    let el = document.getElementById("card-stage");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "card-stage";
+      Object.assign(el.style, {
+        position: "absolute", left: "0", top: "0", width: "460px", padding: "16px", zIndex: "10000",
+        display: "grid", gap: "12px", boxSizing: "border-box",
+        background: "var(--primary-background-color)", color: "var(--primary-text-color)",
+      });
+      document.body.append(el);
+    }
+    return el;
+  }
+
+  /** The dashboard's lovelace object, which the dashboard gives every editor. */
+  const lovelace = () => deep(document, "hui-root")[0]?.lovelace;
+
+  const tileOf = (card) => deep(card, "hui-tile-card")[0];
+  const featuresShown = (card) => deep(tileOf(card), "hui-card-feature").filter(isShown);
+
+  /** Show the card, once its tile card has drawn. */
+  async function show(config, { type = TYPE, states } = {}) {
+    const card = document.createElement(type);
+    card.setConfig({ type: `custom:${type}`, ...config });
+    card.hass = states ? { ...hass(), states } : hass();
+    stage().append(card);
+    await until(() => tileOf(card)?.shadowRoot?.querySelector("ha-tile-icon"), "the tile card");
+    return card;
+  }
+
+  /**
+   * An editor as the dashboard hosts it: hass and lovelace set, and every
+   * saved configuration handed back to it (and kept in saved).
+   */
+  function host(editor, config) {
+    editor.hass = hass();
+    if (lovelace()) editor.lovelace = lovelace();
+    const saved = [];
+    editor.addEventListener("config-changed", (ev) => {
+      saved.push(ev.detail.config);
+      editor.setConfig(ev.detail.config);
+    });
+    stage().append(editor);
+    editor.setConfig(config);
+    return { editor, saved };
+  }
+  const tileEditorIn = (editor) =>
+    until(
+      () => deep(editor, "*").find((el) => el.localName.endsWith("tile-card-editor") || el.localName.endsWith("tile-editor") && el.shadowRoot?.querySelector("ha-form")),
+      "the tile card's editor",
+    ).then(async (el) => {
+      await until(() => el.shadowRoot?.querySelector("ha-form"), "the tile card editor's form");
+      return el;
+    });
+  const formOf = (tileEditor) => tileEditor.shadowRoot.querySelector("ha-form");
+  /** An edit in a form, as the form sends it. */
+  const setForm = (form, changes) =>
+    form.dispatchEvent(new CustomEvent("value-changed", { bubbles: true, composed: true, detail: { value: { ...form.data, ...changes } } }));
+
+  /** A real mouse click on an element (the driver clicks). count 2: a double click. */
+  const realClick = (el, count = 1) =>
+    new Promise((resolve) => {
+      const box = el.getBoundingClientRect();
+      const id = Math.random().toString(36).slice(2);
+      (window.__cardClicks ??= {})[id] = resolve;
+      window.__cardClickDone ??= (done) => {
+        window.__cardClicks[done]?.();
+        delete window.__cardClicks[done];
+      };
+      window.cardRealClick(JSON.stringify({ id, count, x: box.left + box.width / 2, y: box.top + box.height / 2 }));
+    });
+
+  /** The tests every card takes. config: a card with two features, the first in the compact view, no option at its default. */
+  function standard({ config }) {
+    const full = { type: `custom:${TYPE}`, ...config };
+
+    // Home Assistant's own editor, hosted the same way: its page errors are not the card's
+    test("control: Home Assistant's tile card editor, hosted the same way", async () => {
+      expect(lovelace(), "no lovelace object found on the dashboard");
+      const helpers = await window.loadCardHelpers();
+      helpers.createCardElement({ type: "tile", entity: config.entity });
+      await customElements.whenDefined("hui-tile-card");
+      const { editor } = host(await customElements.get("hui-tile-card").getConfigElement(), { type: "tile", entity: config.entity });
+      await until(() => editor.shadowRoot?.querySelector("ha-form"), "the tile card's editor");
+      await sleep(500);
+    }, { control: true });
+
+    test("STD-5 views: collapsed, compact on a tap, expanded on a double tap, and remembered", async () => {
+      localStorage.clear();
+      const card = await show(config);
+      const count = (n, what) => until(() => featuresShown(card).length === n, `${what} (${featuresShown(card).length} features show)`);
+      const name = () => tileOf(card).shadowRoot.querySelector("ha-tile-info");
+      await count(0, "the collapsed view at load");
+      await realClick(name());
+      await count(1, "the compact view after a tap");
+      await sleep(400);
+      await realClick(name(), 2);
+      await count(config.features.length, "the expanded view after a double tap");
+      const again = await show(config);
+      await until(() => featuresShown(again).length === config.features.length, "the view it was left in");
+      localStorage.clear();
+    });
+
+    test("STD-6 to STD-9 editor: opens without saving, and its menus save", async () => {
+      const { editor, saved } = host(await customElements.get(TYPE).getConfigElement(), full);
+      const tile = await tileEditorIn(editor);
+      await sleep(500);
+      expect(!saved.length, `opening the editor saved ${JSON.stringify(saved[0])}`);
+      const menus = deep(tile, "ha-form, ha-form-optional_actions, ha-form-expandable");
+      expect(menus.length, "the tile card's form is not there");
+      expect("card_tap_action" in formOf(tile).data, "the card's interaction menus are not in the tile card's form");
+      const schema = JSON.stringify(formOf(tile).schema);
+      expect(schema.includes("card_tap_action") && schema.includes("Tap behavior"), "Tap behavior is not in Interactions");
+      setForm(formOf(tile), { card_tap_action: "view-expanded" });
+      await until(() => saved.length, "a save");
+      expectEqual(saved.at(-1), { ...full, tap_action: { action: "view-expanded" } }, "Expanded view chosen");
+      setForm(formOf(tile), { card_tap_action: "action" });
+      await until(() => same(saved.at(-1).tap_action, { action: "more-info" }), "Home Assistant action");
+      setForm(formOf(tile), { card_tap_action: "view-compact" });
+      await until(() => !saved.at(-1).tap_action, "the default again");
+      expectEqual(saved.at(-1), full, "back at the default");
+      await until(() => deep(editor, "ha-domain-icon")[0], "the product's section with its brand icon");
+      const field = deep(editor, "ha-form").find((form) => form.schema?.some((s) => s.selector?.device));
+      expect(field?.data?.device, "the device field shows no device");
+      expect(await until(() => deep(field, "ha-device-picker")[0], "Home Assistant's device picker"), "no device picker");
+    });
+  }
+
+  function test(name, run, { detailed = false, control = false } = {}) {
+    if (!detailed || LEVEL === "detailed") tests.push({ name, run, control });
+  }
+
+  async function runTests() {
+    const results = [];
+    // Page errors (an element that throws while drawing) are recorded with the test they happen in, and fail it
+    let errors = [];
+    const onError = (ev) => errors.push(String(ev.error?.stack ?? ev.error ?? ev.message ?? ev.reason?.stack ?? ev.reason));
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onError);
+    const firstLine = (text) => text.split("\n")[0];
+    let known = new Set();
+    for (const { name, run, control } of tests) {
+      errors = [];
+      try {
+        await run();
+        await sleep(200);
+        if (control) known = new Set(errors.map(firstLine));
+        const ours = errors.filter((error) => !known.has(firstLine(error)));
+        if (ours.length) throw new Error(`page errors:\n${ours.join("\n---\n")}`);
+        results.push({ name, ok: true, detail: control && known.size ? `its own page errors: ${[...known].join("; ")}` : undefined });
+      } catch (err) {
+        results.push({ name, ok: false, detail: String(err?.stack ?? err) });
+      }
+      stage().replaceChildren();
+    }
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onError);
+    return results;
+  }
+
+  // ---------------------------------------------------------------------
+  // The gallery: a picture of each look, and whether its text can be read
+  // ---------------------------------------------------------------------
+
+  /** Show the gallery's cards; returns the area to capture, and each card's place in it. */
+  async function drawGallery() {
+    const box = stage();
+    box.replaceChildren();
+    const cards = [];
+    for (const { name, config, states } of await pictures()) {
+      localStorage.clear();
+      cards.push({ name, el: await show({ ...config, views: { card_load: "expanded", ...config.views } }, { states }) });
+    }
+    await sleep(1500);
+    const place = (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.floor(r.left + scrollX), y: Math.floor(r.top + scrollY), width: Math.ceil(r.width), height: Math.ceil(r.height) };
+    };
+    window.__galleryCards = cards;
+    return { ...place(box), cards: cards.map(({ name, el }) => ({ name, ...place(el) })) };
+  }
+
+  const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = (color) => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const over = ([r, g, b, a], under) => [r, g, b].map((v, i) => v * a + under[i] * (1 - a));
+  const light = (rgb) => {
+    const [r, g, b] = rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  /** What is behind an element: each background around it, from the page inward. (A picture behind it is not seen: check it by eye.) */
+  const behind = (el) => {
+    const layers = [];
+    for (let n = el; n; n = n.assignedSlot ?? n.parentElement ?? n.getRootNode()?.host) layers.unshift(rgba(getComputedStyle(n).backgroundColor));
+    return layers.reduce((under, layer) => over(layer, under), [255, 255, 255]);
+  };
+  const contrast = (el) => {
+    const back = behind(el);
+    const [hi, lo] = [light(over(rgba(getComputedStyle(el).color), back)), light(back)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  /** Each gallery card's text with less than 4.5:1 contrast. */
+  function readability() {
+    return (window.__galleryCards ?? []).map(({ name, el }) => {
+      const texts = deep(el, "*").filter(
+        (n) => isShown(n) && !n.closest("[aria-disabled=true], [disabled]") && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && !["STYLE", "SCRIPT"].includes(n.tagName),
+      );
+      const hard = texts.filter((n) => contrast(n) < 4.5).map((n) => `${n.textContent.trim().slice(0, 40)} (${contrast(n).toFixed(2)}:1)`);
+      return { name: `readability: ${name}`, ok: !hard.length && texts.length > 0, detail: hard.length ? `below 4.5:1: ${hard.join(", ")}` : `${texts.length} texts` };
+    });
+  }
+
+  /** The animations of the card's own that run although the person asks for reduced motion. */
+  function motion() {
+    const running = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity);
+    const ours = running.filter((a) => (window.__galleryCards ?? []).some(({ el }) => {
+      for (let n = a.effect.target; n; n = n.parentNode ?? n.host) if (n === el) return true;
+      return false;
+    }));
+    return { name: "reduced motion", ok: !ours.length, detail: ours.map((a) => a.animationName ?? a.effect.target.localName).join(", ") || "nothing keeps moving" };
+  }
+
+  window.cardUi = {
+    level: LEVEL, hass, sleep, until, same, expect, expectEqual, deep, isShown, stage, lovelace, tileOf, featuresShown, show, host,
+    tileEditorIn, formOf, setForm, realClick, contrast, standard, test, gallery: (list) => (pictures = list),
+    runTests, drawGallery, readability, motion,
+  };
+})();

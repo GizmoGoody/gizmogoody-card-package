@@ -1,16 +1,24 @@
-# Checks every push: the build (with its types) and the unit tests.
+# Checks every push: the build with its types, the unit tests, the browser
+# tests of the example card, and the example card in Home Assistant's real
+# frontend. Also once a week, to catch Home Assistant updates: the cards'
+# own weekly tests then fail for their own reasons only. (GitHub pauses the
+# weekly run after 60 days without activity in the repository.)
 name: CI
 
 on:
   push:
+    branches: ["**"]
   pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  unit:
-    name: Build and unit tests
+  test:
+    name: Build, unit and browser tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -19,4 +27,16 @@ jobs:
           node-version: 24
       # The versions in the lockfile, exactly (this also builds the package)
       - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
       - run: npm test
+      - run: npm run example
+      - run: python3 testing/browser/run.py results/example-card.js
+
+  ui:
+    uses: ./.github/workflows/card-ui.yml
+    with:
+      card: example-card
+      card-file: results/example-card.js
+      build: example
+      package-path: .
+      level: detailed

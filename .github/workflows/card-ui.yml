@@ -1,0 +1,135 @@
+# A card in Home Assistant's real frontend, for every card's repository: it
+# builds the card, installs Home Assistant, and runs the card's tests/ui in
+# a headless Chrome. The card calls it from a workflow of its own (see the
+# README); the tests themselves come with the version of this package that
+# the card installs.
+name: Card UI tests
+
+on:
+  workflow_call:
+    inputs:
+      card:
+        description: The card's element name; its file is dist/<card>.js unless card-file is given
+        type: string
+        required: true
+      card-file:
+        type: string
+        default: ""
+      build:
+        description: The npm script that builds the card
+        type: string
+        default: build
+      package-path:
+        description: Where this package is, in the card's folder
+        type: string
+        default: node_modules/@gizmogoody/card-package
+      level:
+        description: basic, or detailed (also the tests marked so)
+        type: string
+        default: basic
+      integration:
+        description: The integration's repository (owner/name), when the tests use the real integration
+        type: string
+        default: ""
+      integration-ref:
+        type: string
+        default: ""
+      integration-tests:
+        description: Run inside the integration's own tests folder, with its test fixtures
+        type: boolean
+        default: false
+      baseline-ref:
+        description: A tag or commit of the card to compare the gallery with, card by card
+        type: string
+        default: ""
+      python-version:
+        type: string
+        default: "3.14"
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    name: Real Home Assistant (${{ inputs.level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: card
+          fetch-depth: ${{ inputs.baseline-ref && '0' || '1' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.integration
+        with:
+          repository: ${{ inputs.integration }}
+          ref: ${{ inputs.integration-ref }}
+          path: integration
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Build the card
+        env:
+          BUILD: ${{ inputs.build }}
+          FILE: ${{ inputs.card-file || format('dist/{0}.js', inputs.card) }}
+          BASELINE: ${{ inputs.baseline-ref }}
+        run: |
+          build() { (cd "$1" && npm ci --no-audit --no-fund && npm run "$BUILD") }
+          build card
+          test -f "card/$FILE"
+          echo "CARD_FILE=$GITHUB_WORKSPACE/card/$FILE" >> "$GITHUB_ENV"
+          if [ -n "$BASELINE" ]; then
+            git -C card worktree add ../baseline "$BASELINE"
+            build baseline
+            echo "CARD_BASELINE=$GITHUB_WORKSPACE/baseline/$FILE" >> "$GITHUB_ENV"
+          fi
+
+      # The tests run in the integration's folder, or in one of their own
+      - name: Gather the tests
+        env:
+          OWN: ${{ inputs.integration-tests }}
+        run: |
+          if [ "$OWN" = true ]; then
+            mv integration work
+          else
+            mkdir -p work/tests
+            if [ -d integration/custom_components ]; then cp -r integration/custom_components work/; fi
+          fi
+          cp card/tests/ui/* work/tests/
+
+      - name: Install Home Assistant
+        env:
+          TESTING: ${{ github.workspace }}/card/${{ inputs.package-path }}/testing/ui
+        run: |
+          echo "PYTHONPATH=$TESTING" >> "$GITHUB_ENV"
+          # The newest release, unless the integration's own tests ask for another
+          if [ "${{ inputs.integration-tests }}" = true ] && [ -f work/requirements_test.txt ]; then
+            pip install -q -r work/requirements_test.txt
+          fi
+          pip install -q --upgrade pytest-homeassistant-custom-component
+          python "$TESTING/requirements.py" work/custom_components > requirements.txt
+          cat requirements.txt
+          pip install -q -r requirements.txt
+          pip list 2>/dev/null | grep -iE "^(homeassistant|home-assistant-frontend) "
+
+      - name: Run the tests
+        working-directory: work
+        env:
+          CARD_TYPE: ${{ inputs.card }}
+          CARD_LEVEL: ${{ inputs.level }}
+          CARD_UI_OUT: ${{ github.workspace }}/ui-results
+        run: |
+          tests="$(cd ../card/tests/ui && ls test_*.py | sed 's#^#tests/#')"
+          pytest $tests -p ha_card -o asyncio_mode=auto -q -rs -s
+
+      - name: Keep the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: card-ui-${{ inputs.card }}-${{ inputs.level }}
+          path: ui-results
+          if-no-files-found: ignore

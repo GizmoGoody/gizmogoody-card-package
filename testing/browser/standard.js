@@ -1,0 +1,165 @@
+/**
+ * The checks every card takes: what custom-card-standard.md asks of all of
+ * them. A page calls standardChecks inside runChecks:
+ *
+ *   await standardChecks({
+ *     product: "Example",            // the product's section, and how its features' names start
+ *     device: "Example",             // the device field's label
+ *     domain: "example",             // the brand icon's integration
+ *     config: { entity, features },  // a card with two features, the first in the compact view, no option at its default
+ *     hass: makeHass(),
+ *     options: { style: ["finish"], badges: ["connection"] },  // every group, and its options that take a set of values
+ *     shown: ["tap_action", "double_tap_action"],              // the interactions with a default (these, unless given)
+ *     skip: { "STD-5": "why this one does not apply" },
+ *   });
+ */
+window.INTERACTION_KEYS = [
+  "tap_action",
+  "icon_tap_action",
+  "hold_action",
+  "icon_hold_action",
+  "double_tap_action",
+  "icon_double_tap_action",
+];
+
+/** Every text a form's fields show: labels, titles, help, and menus' choices. */
+const fieldTexts = (fields = []) =>
+  fields.flatMap((field) => [
+    field.label,
+    field.title,
+    field.helper,
+    ...(field.selector?.select?.options ?? []).map((option) => option.label),
+    ...fieldTexts(field.schema),
+  ]);
+
+/** Every text of the card's own in an editor. */
+window.editorTexts = (editor) => {
+  const tile = tileEditorOf(editor);
+  return [
+    ...deep(editor, "ha-form").flatMap((form) => fieldTexts(form.schema)),
+    ...(tile ? fieldTexts(tile._schema()) : []),
+    ...deep(editor, "p, [slot=header], ha-button, button").map(textOf),
+  ].filter(Boolean);
+};
+
+// Words no person using a card should see
+const UNWANTED = [
+  [/\b\w+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:it|that|there|what|who|let)['’]s\b/i, "a contraction"],
+  [/\bgesture/i, "gestures (say interactions)"],
+  [/\bHACS\b/, "HACS (say Marketplace)"],
+  [/\bprototype\b/i, "a development name"],
+];
+
+window.standardChecks = async ({ product, device, domain, config, hass, options = {}, shown: withDefault = ["tap_action", "double_tap_action"], skip = {} }) => {
+  const type = window.cardType;
+  const full = { type: `custom:${type}`, ...config };
+  const std = (title, ok, message) => {
+    const id = title.split(" ")[0];
+    if (skip[id]) return;
+    check(title, ok, message);
+  };
+  const thrown = (changes) => {
+    try {
+      document.createElement(type).setConfig({ ...full, ...changes });
+      return "";
+    } catch (err) {
+      return err.message;
+    }
+  };
+
+  // STD-1: one picker entry, without "card" in its name
+  const entries = (window.customCards ?? []).filter((c) => c.type === type);
+  std("STD-1 picker", entries.length === 1 && !/\bcard\b/i.test(entries[0].name), `one entry, named without "card" (${entries.map((c) => c.name).join(", ")})`);
+
+  // STD-2: features are named product first
+  const features = window.customCardFeatures ?? [];
+  std("STD-2 feature names", features.every((f) => f.name.startsWith(product)), `product first (${features.map((f) => f.name).join(", ")})`);
+
+  // STD-3: the console badge
+  std("STD-3 console badge", window.consoleLines.some((line) => /by GizmoGoody/.test(line)), "the card prints its name and version");
+
+  // STD-4: a wrong option or value is an error that names the allowed ones
+  for (const [group, names] of Object.entries(options)) {
+    const option = thrown({ [group]: { nonsense: 1 } });
+    std("STD-4 errors", option.includes(`${group}.nonsense`) && /\bUse .+/.test(option), `an unknown option in ${group} (${option || "no error"})`);
+    for (const name of names) {
+      const value = thrown({ [group]: { [name]: "nonsense" } });
+      std("STD-4 errors", value.includes(`${group}.${name}`) && value.includes("nonsense") && /\bUse .+/.test(value), `an unknown value of ${group}.${name} (${value || "no error"})`);
+    }
+  }
+
+  // STD-5: the views, and that this browser remembers them
+  if (!skip["STD-5"]) {
+    window.localStorage.clear();
+    const card = placeCard("standard: views", config, hass);
+    await until(() => tileOf(card));
+    await wait(50);
+    const count = async (n) => {
+      await until(() => featuresShown(card).length === n, 1000);
+      return featuresShown(card).length;
+    };
+    const all = config.features.length;
+    std("STD-5 views", (await count(0)) === 0, `collapsed when it loads (${featuresShown(card).length} features)`);
+    tileOf(card).perform("tap_action");
+    std("STD-5 views", (await count(1)) === 1, `a tap shows the compact view (${featuresShown(card).length} of ${all} features)`);
+    tileOf(card).perform("tap_action");
+    std("STD-5 views", (await count(0)) === 0, "another tap collapses it");
+    tileOf(card).perform("double_tap_action");
+    std("STD-5 views", (await count(all)) === all, `a double tap expands it (${featuresShown(card).length} of ${all} features)`);
+    const again = placeCard("standard: remembered", config, hass);
+    std("STD-5 views", await until(() => featuresShown(again).length === all), "loaded again, it is as it was left");
+    window.localStorage.clear();
+  }
+
+  // The editor
+  const editor = placeEditor(await customElements.get(type).getConfigElement(), full, hass);
+  await until(() => tileEditorOf(editor));
+  await wait(100);
+  const tile = tileEditorOf(editor);
+
+  // STD-6: opening the editor saves nothing
+  std("STD-6 opening", editor.sent.length === 0, `opening the editor saves nothing (${JSON.stringify(editor.sent[0] ?? "nothing")})`);
+
+  // STD-7: the device field, the tile card's options, then the product's section with its brand icon
+  const field = deep(editor, "ha-form").find((form) => form.schema?.some((s) => s.selector?.device));
+  const icon = deep(editor, "ha-domain-icon")[0];
+  const section = icon?.closest("ha-expansion-panel");
+  const before = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  std("STD-7 layout", field?.schema[0].label === device, `the device field is named ${device} (${field?.schema[0].label})`);
+  std("STD-7 layout", before(field, tile) && before(tile, section), "the device, the tile card's options, then the product's section");
+  std("STD-7 layout", icon?.domain === domain && icon.hasAttribute("brand-fallback") && textOf(section.querySelector(":scope > [slot=header]")) === product, `the section is named ${product}, with its brand icon`);
+  std("STD-7 layout", !["entity", "icon", "show_entity_picture"].some((name) => tile.field(name)), "the options the card replaces are left out");
+
+  // STD-8: a menu for each interaction, with Home Assistant's picker only for Home Assistant action
+  const list = tile._schema().find((s) => s.name === "interactions")?.schema ?? [];
+  const added = list.find((s) => s.type === "optional_actions")?.schema ?? [];
+  const menus = list.filter((s) => s.name && s.selector?.select).map((s) => s.name.replace(/^card_/, ""));
+  std("STD-8 interactions", same(menus, INTERACTION_KEYS.filter((key) => withDefault.includes(key))), `those with a default are shown (${menus.join(", ")})`);
+  std("STD-8 interactions", same(added.map((s) => s.name), INTERACTION_KEYS.filter((key) => !withDefault.includes(key))), `the others are under Add interaction (${added.map((s) => s.name).join(", ")})`);
+  std("STD-8 interactions", !list.some((s) => s.name === "tap_action"), "Home Assistant's picker is hidden while the card's own action is chosen");
+  tile.change({ card_tap_action: "action" });
+  await wait(50);
+  std("STD-8 interactions", same(editor.sent.at(-1)?.tap_action, { action: "more-info" }) && !!tileEditorOf(editor).field("tap_action"), `Home Assistant action shows its picker, and is saved (${JSON.stringify(editor.sent.at(-1)?.tap_action)})`);
+  tileEditorOf(editor).change({ card_tap_action: "view-compact" });
+  await wait(50);
+  std("STD-8 interactions", same(editor.sent.at(-1), full), `back at the default, nothing of it is saved (${JSON.stringify(editor.sent.at(-1))})`);
+
+  // STD-9: an edit of the tile card's options adds nothing else
+  tileEditorOf(editor).change({ name: "Renamed" });
+  await wait(50);
+  std("STD-9 saving", same(editor.sent.at(-1), { ...full, name: "Renamed" }), `only the change is saved (${JSON.stringify(editor.sent.at(-1))})`);
+
+  // STD-10: the words
+  const texts = editorTexts(editor);
+  for (const [pattern, what] of UNWANTED) {
+    const found = texts.filter((text) => pattern.test(text));
+    std("STD-10 words", found.length === 0, `the editor's text has no ${what} (${found.join(" | ") || `${texts.length} texts`})`);
+  }
+
+  // STD-11: every key has a name for assistive technology
+  const expanded = placeCard("standard: names", { ...config, views: { ...config.views, card_load: "expanded" } }, hass);
+  await until(() => tileOf(expanded) && featuresShown(expanded).length === config.features.length, 1000);
+  await wait(50);
+  const unnamed = deep(expanded, "button, [role=button], [role=slider]").filter((el) => shown(el) && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby") && !textOf(el));
+  std("STD-11 names", unnamed.length === 0, `every key has a name (${unnamed.map((el) => el.outerHTML.slice(0, 80)).join(" | ") || "all named"})`);
+};

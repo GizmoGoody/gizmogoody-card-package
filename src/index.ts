@@ -10,4 +10,5 @@ export * from "./interactions.js";
 export * from "./menus.js";
 export * from "./options.js";
 export * from "./progress/index.js";
+export * from "./tile-card.js";
 export * from "./views.js";

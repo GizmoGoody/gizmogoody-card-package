@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Example card</title>
+<style>
+  body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 13px Roboto, "Segoe UI", sans-serif; }
+  pre { white-space: pre-wrap; }
+</style>
+<script src="../../testing/browser/stand-ins.js"></script>
+<script src="devices.js"></script>
+<script src="../../testing/browser/load.js" data-card="example-card"></script>
+<script src="../../testing/browser/checks.js"></script>
+<script src="../../testing/browser/standard.js"></script>
+<div id="cards"></div>
+<pre id="report" data-result="running">running</pre>
+<script>
+  const keys = { type: "custom:example-keys" };
+  const config = { entity: "light.desk", features: [{ ...keys, views: { compact: true } }, { ...keys, show: "icons" }] };
+
+  runChecks(async () => {
+    await standardChecks({
+      product: "Example", device: "Example", domain: "demo", config, hass: makeHass(),
+      options: { style: ["finish"], features_options: ["style"], badges: ["connection"], views: ["card_load"] },
+    });
+
+    // The badges: their corners, a circle only behind a letter, and the connection as chosen
+    const badges = (card) => Object.fromEntries(deep(card, ".icon-badge").map((el) => [el.dataset.badge, el]));
+    const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const card = placeCard("badges", { entity: "light.desk", name: "Desk" }, makeHass());
+    await until(() => badges(card).connection?.dataset.placed !== undefined);
+    const { connection, mode } = badges(card);
+    const [x, y] = middle(deep(card, "ha-tile-icon")[0]);
+    const away = 18 * Math.SQRT1_2;
+    const near = (el, dx, dy) => Math.hypot(middle(el)[0] - x - dx * away, middle(el)[1] - y - dy * away) < 1;
+    check("IB-1 corners", near(connection, 1, 1), "the connection is at the bottom right of the icon");
+    check("IB-1 corners", near(mode, -1, 1), "the mode is at the bottom left");
+    const [icon, letter] = [getComputedStyle(connection), getComputedStyle(mode)];
+    check("IB-2 look", icon.backgroundColor === "rgba(0, 0, 0, 0)" && icon.filter.includes("drop-shadow"), "an icon has a halo and no circle");
+    check("IB-2 look", letter.borderRadius === "50%" && letter.borderTopWidth === "2px" && mode.offsetWidth === 18, "a letter is in an 18 px circle with a 2 px ring");
+    check("IB-3 contrast", contrast(letter.color, letter.backgroundColor) >= 4.5, `a letter is readable (${contrast(letter.color, letter.backgroundColor).toFixed(1)}:1)`);
+    const only = placeCard("only when not connected", { entity: "light.desk", badges: { connection: "disconnected" } }, makeHass());
+    const off = placeCard("not connected", { entity: "light.shelf", badges: { connection: "disconnected" } }, makeHass());
+    await until(() => tileOf(only) && tileOf(off));
+    await wait(50);
+    check("IB-4 connection", !badges(only).connection && badges(off).connection?.title === "Not connected", "shown only when not connected");
+
+    // Interactions: the card's own actions, and Home Assistant's
+    const hass = makeHass();
+    const own = placeCard("own action", { entity: "light.desk", icon_tap_action: { action: "toggle-light" }, hold_action: { action: "toggle" } }, hass);
+    await until(() => tileOf(own));
+    deep(own, "ha-tile-icon")[0].click();
+    check("IN-1 actions", hass.calls.at(-1)?.service === "toggle", "a tap on the icon does the card's action");
+    check("IN-1 actions", tileOf(own).config.hold_action.action === "toggle", "Home Assistant's action is the tile card's");
+
+    // A feature's settings
+    const settings = placeEditor(document.createElement("example-keys-editor"), { type: "custom:example-keys", show: "names" }, makeHass());
+    await wait(20);
+    const form = () => deep(settings, "ha-form")[0];
+    check("FE-1 settings", form().helper("show") === "Names: each key shows its name.", "only the chosen option's help shows");
+    form().edit({ show: "both", compact: true });
+    check("FE-1 settings", same(settings.sent.at(-1), { type: "custom:example-keys", views: { compact: true } }), `defaults are left out (${JSON.stringify(settings.sent.at(-1))})`);
+
+    // The editor: another device, and an option of the card's
+    const editor = placeEditor(await customElements.get("example-card").getConfigElement(), { type: "custom:example-card", entity: "light.desk" }, makeHass());
+    await until(() => tileEditorOf(editor));
+    const forms = () => deep(editor, "ha-form");
+    forms().find((f) => f.field("device")).edit({ device: "dev_shelf" });
+    await wait(20);
+    check("ED-1 device", editor.sent.at(-1).entity === "light.shelf", "the device's entity is saved");
+    forms().find((f) => f.field("connection")).edit({ connection: "false" });
+    await wait(20);
+    check("ED-2 options", editor.sent.at(-1).badges?.connection === false, "a menu's value is saved as what it stands for");
+    forms().find((f) => f.field("connection")).edit({ connection: "true" });
+    await wait(20);
+    check("ED-2 options", same(editor.sent.at(-1), { type: "custom:example-card", entity: "light.shelf" }), "a group at its defaults is left out");
+  });
+</script>
