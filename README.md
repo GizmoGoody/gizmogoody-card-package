@@ -10,7 +10,7 @@ Pin one version, by its tag, in the card's `package.json`:
 
 ```json
 "dependencies": {
-  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.9",
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.10",
   "lit": "3.3.1"
 }
 ```
@@ -25,6 +25,7 @@ Pin one version, by its tag, in the card's `package.json`:
 | Menus and help, Features style, Show | `src/menus.ts` | Labels and help |
 | Icon badges, Connection badge | `src/icon-badges.ts` | What each badge says, and its color |
 | Readable colors on any background | `src/contrast.ts` | The colors, with a theme's variables resolved |
+| Selected keys: the same icon and text color as the other keys, on a fill they can be read on | `src/keys.ts` | A fill that uses `--key-fill` |
 | Interactions | `src/interactions.ts` | Its actions, and the default for each interaction |
 | Views, and what the browser remembers | `src/views.ts` | When a view changes by itself |
 | Tile card inside the card | `src/tile-card.ts` | The tile card's configuration |
@@ -39,7 +40,7 @@ In `tests/browser/` of the card, a page loads the shared files, then runs the st
 python node_modules/@gizmogoody/card-package/testing/browser/run.py
 ```
 
-`standardChecks` has the checks every card takes (STD-1 to STD-11). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`.
+`standardChecks` has the checks every card takes (STD-1 to STD-12). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`. Controls whose colors have a meaning of their own, such as a temperature in its color of the graph, are given as `ownColors`, a selector.
 
 ## Real Home Assistant tests
 
@@ -61,7 +62,7 @@ permissions:
   contents: read
 jobs:
   ui:
-    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.9
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.10
     with:
       card: example-card
       level: ${{ inputs.level || 'basic' }}

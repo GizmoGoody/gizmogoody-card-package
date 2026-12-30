@@ -4,7 +4,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import {
   amongFeatures, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, checkInteractions, checkOptions,
   COMPACT_FIELD, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
-  doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fire, fromForm,
+  doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
   groupOf, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
   minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, setCompact, showField,
   showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
@@ -262,8 +262,10 @@ class ExampleKeys extends LitElement {
   static override styles = css`
     div { display: flex; gap: 8px; height: var(--feature-height, 42px); }
     button { flex: 1; border: 0; border-radius: var(--feature-border-radius, 12px); background: rgba(127, 127, 127, 0.2); color: var(--primary-text-color); font: inherit; }
+    button[aria-pressed="true"] { background: var(--key-fill, var(--info-color, #039be5)); }
   `;
-  hass?: HomeAssistant;
+  static override properties = { hass: { attribute: false } };
+  declare hass?: HomeAssistant;
   context?: { entity_id?: string };
   private _config?: Config;
 
@@ -277,12 +279,17 @@ class ExampleKeys extends LitElement {
     this._config = config;
     this.requestUpdate();
   }
+  protected override updated(): void {
+    fillKeys(this.renderRoot);
+  }
   protected override render(): TemplateResult {
+    const state = this.hass?.states[this.context?.entity_id ?? ""]?.state;
     const key = (name: string, icon: string, action: string) => {
       const face = faceOf(this._config?.show ?? "both", icon);
       return html`<button
         aria-label=${name}
         title=${name}
+        aria-pressed=${String(state === name.toLowerCase())}
         @click=${() => this.hass?.callService("light", action, { entity_id: this.context?.entity_id })}
       >${face.icon ? html`<ha-icon .icon=${icon}></ha-icon>` : nothing} ${face.name ? name : nothing}</button>`;
     };

@@ -11,6 +11,7 @@
  *     hass: makeHass(),
  *     options: { style: ["finish"], badges: ["connection"] },  // every group, and its options that take a set of values
  *     shown: ["tap_action", "double_tap_action"],              // the interactions with a default (these, unless given)
+ *     ownColors: ".heater",         // controls whose icon and text colors have a meaning (a selector), left out of STD-12
  *     skip: { "STD-5": "why this one does not apply" },  // neither its checks nor its actions run
  *   });
  */
@@ -51,7 +52,7 @@ const UNWANTED = [
   [/\bprototype\b/i, "a development name"],
 ];
 
-window.standardChecks = async ({ product, featureNames = product, device, domain, config, hass, options = {}, shown: withDefault = ["tap_action", "double_tap_action"], skip = {} }) => {
+window.standardChecks = async ({ product, featureNames = product, device, domain, config, hass, options = {}, shown: withDefault = ["tap_action", "double_tap_action"], ownColors, skip = {} }) => {
   const type = window.cardType;
   const full = { type: `custom:${type}`, ...config };
   const std = (title, ok, message) => {
@@ -168,5 +169,38 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     await wait(50);
     const unnamed = deep(expanded, "button, [role=button], [role=slider]").filter((el) => shown(el) && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby") && !textOf(el));
     std("STD-11 names", unnamed.length === 0, `every key has a name (${unnamed.map((el) => el.outerHTML.slice(0, 80)).join(" | ") || "all named"})`);
+  }
+
+  // STD-12: in a feature, the icons and text of keys and read-outs have one color, selected or not
+  if (!skip["STD-12"]) {
+    const expanded = placeCard("standard: colors", { ...config, views: { ...config.views, card_load: "expanded" } }, hass);
+    await until(() => tileOf(expanded) && featuresShown(expanded).length === config.features.length, 1000);
+    await wait(50);
+    const off = ":disabled, .disabled, [aria-disabled=true]";
+    const controls = (feature) =>
+      deep(feature, "button, [role=button], [role=radio]").filter((el) => shown(el) && !el.matches(off) && !(ownColors && el.matches(ownColors)));
+    const colors = (el) => {
+      const parts = [el, ...el.querySelectorAll("*")];
+      const colored = parts.filter((part) => /^ha-(state-|svg-)?icon$/.test(part.localName) || [...part.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()));
+      return colored.map((part) => getComputedStyle(part).color);
+    };
+    let checked = 0;
+    const wrong = [];
+    const compare = (state) => {
+      for (const feature of featuresShown(expanded)) {
+        const found = controls(feature).flatMap((el) => colors(el).map((color) => [el, color]));
+        checked += found.length;
+        const all = [...new Set(found.map(([, color]) => color))];
+        if (all.length > 1) wrong.push(`${state}: ${all.map((color) => `${color} (${found.find(([, c]) => c === color)[0].getAttribute("aria-label")})`).join(", ")}`);
+      }
+    };
+    compare("as it is");
+    // Every key the other way around, so that each one is seen selected and not
+    const keys = featuresShown(expanded).flatMap(controls);
+    for (const name of ["aria-pressed", "aria-checked"])
+      for (const key of keys) if (key.hasAttribute(name)) key.setAttribute(name, String(key.getAttribute(name) !== "true"));
+    await wait(300);
+    compare("the other way around");
+    std("STD-12 colors", checked > 0 && wrong.length === 0, `icons and text have one color in each feature, selected or not (${wrong.join(" | ") || `${checked} compared`})`);
   }
 };

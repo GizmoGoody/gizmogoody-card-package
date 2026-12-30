@@ -8,6 +8,7 @@ export * from "./editor/tile-editor.js";
 export * from "./ha.js";
 export * from "./icon-badges.js";
 export * from "./interactions.js";
+export * from "./keys.js";
 export * from "./menus.js";
 export * from "./options.js";
 export * from "./progress/index.js";
