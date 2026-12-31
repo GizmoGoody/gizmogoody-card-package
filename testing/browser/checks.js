@@ -152,7 +152,9 @@ window.contrast = (text, background) => {
     const probe = document.createElement("canvas").getContext("2d");
     probe.fillStyle = rgb(c);
     const v = probe.fillStyle;
-    const m = v.match(/[\d.]+/g);
+    const m = v.match(/-?[\d.]+(?:e-?\d+)?/g);
+    // color(srgb r g b), as color-mix() gives it, has its parts from 0 to 1
+    if (v.startsWith("color(srgb ")) return [...m.slice(0, 3).map((part) => part * 255), Number(m[3] ?? 1)];
     return v.startsWith("#") ? [...v.slice(1).match(/../g).map((h) => parseInt(h, 16)), 1] : [m[0], m[1], m[2], m[3] ?? 1].map(Number);
   };
   const lum = ([r, g, b]) => {
