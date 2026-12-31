@@ -87,7 +87,12 @@
 
   const tileOf = (card) => deep(card, "hui-tile-card")[0];
   // A feature's element has no box of its own: what it draws does
-  const featuresShown = (card) => deep(tileOf(card), "hui-card-feature").filter((el) => isShown(el) || deep(el, "*").some(isShown));
+  /** The features the card shows now: its own, not Home Assistant's features inside one of them. */
+  const featuresShown = (card) => {
+    const all = deep(tileOf(card), "hui-card-feature");
+    const inner = new Set(all.flatMap((el) => deep(el, "hui-card-feature").filter((other) => other !== el)));
+    return all.filter((el) => !inner.has(el) && (isShown(el) || deep(el, "*").some(isShown)));
+  };
 
   /** Show the card, once its tile card has drawn. */
   async function show(config, { type = TYPE, states } = {}) {
@@ -241,9 +246,10 @@
     const box = stage();
     box.replaceChildren();
     const cards = [];
-    for (const { name, config, states } of await pictures()) {
+    for (const { name, config, states, unmeasured } of await pictures()) {
+      if (unmeasured && !(unmeasured.selector && unmeasured.reason)) throw new Error(`${name}: unmeasured needs a selector and a reason`);
       localStorage.clear();
-      cards.push({ name, el: await show({ ...config, views: { card_load: "expanded", ...config.views } }, { states }) });
+      cards.push({ name, unmeasured, el: await show({ ...config, views: { card_load: "expanded", ...config.views } }, { states }) });
     }
     await sleep(1500);
     const place = (el) => {
@@ -289,10 +295,19 @@
   /**
    * Each gallery card's text, a field's value included: its color and where it
    * is. Then hides it, so that a picture shows only what is behind it.
+   *
+   * unmeasured: { selector, reason } on a gallery card names the texts its
+   * owner chose to keep below 4.5:1. They are left out, and the result says so;
+   * a selector that finds no text fails, so that it does not outlive its reason.
    */
   function hideTexts() {
-    window.__galleryTexts = (window.__galleryCards ?? []).map(({ name, el }) => {
+    window.__galleryTexts = (window.__galleryCards ?? []).map(({ name, el, unmeasured }) => {
       const texts = [];
+      const left = [];
+      const leftOut = (n) => {
+        for (let up = n; unmeasured && up && up !== el; up = up.assignedSlot ?? up.parentElement ?? up.getRootNode()?.host) if (up.matches(unmeasured.selector)) return true;
+        return false;
+      };
       for (const n of deep(el, "*")) {
         if (!isShown(n) || n.closest("[aria-disabled=true], [disabled]") || ["STYLE", "SCRIPT"].includes(n.tagName)) continue;
         const nodes = [...n.childNodes].filter((c) => c.nodeType === 3 && c.textContent.trim());
@@ -305,16 +320,16 @@
           return [...range.getClientRects()];
         });
         const [r, g, b, a] = rgba(getComputedStyle(n).color);
-        texts.push({
+        (leftOut(n) ? left : texts).push({
           el: n, text: (field || nodes.map((node) => node.textContent.trim()).join(" ")).slice(0, 40), color: [r, g, b, a * shows],
           rects: rects.map((q) => ({ x: q.left + scrollX, y: q.top + scrollY, width: q.width, height: q.height })),
         });
       }
-      return { name, texts };
+      return { name, texts, left, reason: unmeasured?.reason };
     });
     // Only the letters: an icon in the text's color stays
-    for (const { texts } of window.__galleryTexts)
-      for (const { el } of texts)
+    for (const { texts, left } of window.__galleryTexts)
+      for (const { el } of [...texts, ...left])
         for (const [property, value] of [["transition", "none"], ["-webkit-text-fill-color", "transparent"], ["text-shadow", "none"]])
           el.style.setProperty(property, value, "important");
   }
@@ -346,10 +361,16 @@
       }
       return found.sort((a, b) => a - b)[Math.floor(found.length / 10)];
     };
-    return window.__galleryTexts.map(({ name, texts }) => {
+    return window.__galleryTexts.map(({ name, texts, left, reason }) => {
       const measured = texts.map(({ text, ...rest }) => ({ text, ratio: least(rest) })).filter(({ ratio }) => ratio);
       const hard = measured.filter(({ ratio }) => ratio < 4.5).map(({ text, ratio }) => `${text} (${ratio.toFixed(2)}:1)`);
-      return { name: `readability: ${name}`, ok: !hard.length && measured.length > 0, detail: hard.length ? `below 4.5:1: ${hard.join(", ")}` : `${measured.length} texts` };
+      const missing = !!reason && !left.length;
+      const detail = [
+        hard.length ? `below 4.5:1: ${hard.join(", ")}` : `${measured.length} texts`,
+        ...(missing ? ["unmeasured finds no text: remove it, or correct its selector"] : []),
+        ...(left.length ? [`not measured (${reason}): ${left.map(({ text }) => text).join(", ")}`] : []),
+      ].join("; ");
+      return { name: `readability: ${name}`, ok: !hard.length && !missing && measured.length > 0, detail };
     });
   }
 

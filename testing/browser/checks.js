@@ -125,8 +125,12 @@ window.rowsHeight = (rows) => rows * 56 + (rows - 1) * 8;
 
 // Parts of a card
 window.tileOf = (card) => deep(card, "hui-tile-card")[0];
-/** The features the card shows now. */
-window.featuresShown = (card) => deep(tileOf(card), "hui-card-feature").filter((el) => el.getClientRects().length);
+/** The features the card shows now: its own, not Home Assistant's features inside one of them. */
+window.featuresShown = (card) => {
+  const all = deep(tileOf(card), "hui-card-feature");
+  const inner = new Set(all.flatMap((el) => deep(el, "hui-card-feature").filter((other) => other !== el)));
+  return all.filter((el) => !inner.has(el) && el.getClientRects().length);
+};
 window.tileEditorOf = (editor) => deep(editor, "*").find((el) => /tile(-card)?-editor$/.test(el.localName));
 
 /** The calls made since a mark (hass.calls.length). */

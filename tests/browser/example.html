@@ -62,6 +62,13 @@
     const [x, y] = middle(deep(card, "ha-tile-icon")[0]);
     const away = 18 * Math.SQRT1_2;
     const near = (el, dx, dy) => Math.hypot(middle(el)[0] - x - dx * away, middle(el)[1] - y - dy * away) < 1;
+    const views = placeCard("a feature in a feature", { ...config, views: { card_load: "expanded" } }, makeHass());
+    await until(() => tileOf(views) && featuresShown(views).length === 2);
+    const nested = document.createElement("hui-card-feature");
+    nested.style.cssText = "display: block; height: 10px";
+    deep(featuresShown(views)[0], "example-keys")[0].shadowRoot.append(nested);
+    check("CH-1 features shown", nested.getClientRects().length === 1 && featuresShown(views).length === 2, `a feature inside a card's feature is not counted (${featuresShown(views).length})`);
+
     check("IB-1 corners", near(connection, 1, 1), "the connection is at the bottom right of the icon");
     check("IB-1 corners", near(mode, -1, 1), "the mode is at the bottom left");
     const [icon, letter] = [getComputedStyle(connection), getComputedStyle(mode)];

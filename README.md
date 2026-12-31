@@ -10,7 +10,7 @@ Pin one version, by its tag, in the card's `package.json`:
 
 ```json
 "dependencies": {
-  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.12",
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.13",
   "lit": "3.3.1"
 }
 ```
@@ -63,13 +63,15 @@ permissions:
   contents: read
 jobs:
   ui:
-    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.12
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.13
     with:
       card: example-card
       level: ${{ inputs.level || 'basic' }}
 ```
 
 The basic test runs on every change and once a week. Start the detailed one by hand when a change calls for it, and before every stable release. With `baseline-ref`, it also compares the pictures with an earlier version of the card. The pictures are kept with each run.
+
+Each text in the pictures must have a contrast of at least 4.5:1. For a text whose color the owner chose to keep below that, give its picture `unmeasured: { selector, reason }`: the texts inside the elements the selector matches are left out, the result names them with the reason, and every other text is still measured. A selector that finds no text fails.
 
 ## Releases
 
