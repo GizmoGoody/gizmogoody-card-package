@@ -311,3 +311,17 @@ export function formatShortDuration(hass: HomeAssistant, minutes: number): strin
     );
   return parts.hours ? `${parts.hours}h ${parts.minutes}m` : `${parts.minutes}m`;
 }
+
+/**
+ * Home Assistant's states with one state object in place of the entity's,
+ * without copying the others: every other entity reads through to them.
+ */
+export function statesWith(states: Record<string, HassEntity>, entityId: string, stateObj: HassEntity): Record<string, HassEntity> {
+  return new Proxy(states, {
+    get: (target, key, receiver) => (key === entityId ? stateObj : Reflect.get(target, key, receiver)),
+    getOwnPropertyDescriptor: (target, key) => {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+      return key === entityId && descriptor ? { ...descriptor, value: stateObj } : descriptor;
+    },
+  });
+}

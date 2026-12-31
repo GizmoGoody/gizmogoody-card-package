@@ -9,6 +9,7 @@ export * from "./ha.js";
 export * from "./icon-badges.js";
 export * from "./interactions.js";
 export * from "./keys.js";
+export * from "./layout.js";
 export * from "./menus.js";
 export * from "./options.js";
 export * from "./progress/index.js";

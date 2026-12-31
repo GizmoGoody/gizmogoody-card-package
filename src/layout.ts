@@ -1,0 +1,135 @@
+// Where the features sit on the card: below the title in Home Assistant's
+// two-column feature grid, and the boxes a card draws behind them.
+import { css } from "lit";
+
+/** A feature to place. */
+export interface PlaceItem {
+  /** A picture or a graph: as many rows tall as it needs. */
+  tall: boolean;
+  /** Takes both columns. */
+  full: boolean;
+  height: number;
+}
+
+export interface Place {
+  column: string;
+  row: string;
+  /** How many columns share its row. */
+  columns: number;
+}
+
+/**
+ * The features alternate left and right in the order chosen. On top of that:
+ * - a full feature takes both columns;
+ * - a tall one takes one column, as many rows tall as it needs: the features
+ *   after it fill the other column, one per row, until they pass its bottom;
+ *   then the pattern resumes;
+ * - a feature left alone in its row by a full one after it takes both
+ *   columns, so no empty half is left;
+ * - the last feature, alone in its row, takes both columns with lastWide,
+ *   one column without it.
+ * gap: the grid's row gap (px).
+ */
+export function featurePlaces(items: PlaceItem[], gap: number, lastWide: boolean): { places: Place[]; rows: string[] } {
+  const places: Place[] = [];
+  const gridRows: string[] = [];
+  let row = 1, col = 0;
+  const alone = (index: number) => {
+    places[index] = { column: "1 / -1", row: places[index].row, columns: 1 };
+  };
+  for (let i = 0; i < items.length;) {
+    const item = items[i];
+    if (item.full) {
+      if (col === 1) {
+        alone(i - 1);
+        row += 1;
+      }
+      places[i] = { column: "1 / -1", row: `${row}`, columns: 1 };
+      row += 1;
+      col = 0;
+      i += 1;
+      continue;
+    }
+    if (item.tall) {
+      const other = 1 - col;
+      let rows = col === 1 ? 1 : 0;
+      let height = col === 1 ? items[i - 1].height : 0;
+      let next = i + 1;
+      while (next < items.length && height < item.height && !items[next].full) {
+        places[next] = { column: `${other + 1}`, row: `${row + rows}`, columns: 2 };
+        height += (rows ? gap : 0) + items[next].height;
+        rows += 1;
+        next += 1;
+      }
+      const span = Math.max(rows, 1);
+      places[i] = { column: `${col + 1}`, row: span > 1 ? `${row} / span ${span}` : `${row}`, columns: 2 };
+      gridRows[row + span - 2] = "1fr";
+      row += span;
+      col = 0;
+      i = next;
+      continue;
+    }
+    places[i] = { column: `${col + 1}`, row: `${row}`, columns: 2 };
+    col += 1;
+    if (col === 2) {
+      col = 0;
+      row += 1;
+    }
+    i += 1;
+  }
+  if (col === 1 && lastWide) alone(items.length - 1);
+  return { places, rows: Array.from({ length: row - 1 + col }, (_, i) => gridRows[i] ?? "auto") };
+}
+
+/** A control's corner radius: the theme's feature radius, or the element's own, no more than half its height. */
+export function featureRadius(el: Element, height: number): number {
+  const style = getComputedStyle(el);
+  const themed = parseFloat(style.getPropertyValue("--feature-border-radius"));
+  const own = parseFloat(style.borderTopLeftRadius);
+  const radius = Number.isFinite(themed) ? themed : Number.isFinite(own) ? own : 0;
+  return Math.min(radius, height / 2);
+}
+
+/** An element's box in the frame's own pixels (a card can be scaled in the editor); undefined for one that takes no place. */
+export function boxIn(frame: HTMLElement, el: Element): { x: number; y: number; w: number; h: number } | undefined {
+  const origin = frame.getBoundingClientRect();
+  const scale = origin.width / frame.offsetWidth || 1;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return undefined;
+  return { x: (r.left - origin.left) / scale, y: (r.top - origin.top) / scale, w: r.width / scale, h: r.height / scale };
+}
+
+/**
+ * A feature with nothing to show takes no place: neither itself nor Home
+ * Assistant's element around it, its row among the card's features.
+ */
+export function hideFeature(feature: HTMLElement, hidden: boolean): void {
+  const display = hidden ? "none" : "";
+  if (feature.style.display !== display) feature.style.display = display;
+  const host = (feature.getRootNode() as ShadowRoot).host as HTMLElement | undefined;
+  if (host?.localName === "hui-card-feature" && host.style.display !== display) host.style.display = display;
+}
+
+/**
+ * Console: a feature's keys (.key) are keys that press in, while the feature
+ * has the console-keys attribute. A key's color is a layer over it
+ * (::before), so a selected key's fill covers the shading; a key that cannot
+ * be used now lies flat.
+ */
+export const consoleKeyStyles = css`
+  :host([console-keys]) .key {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.18));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 2px rgba(0, 0, 0, 0.3), 0 2px 3px rgba(0, 0, 0, 0.5);
+    transition: transform 120ms ease-in-out, box-shadow 120ms ease-in-out;
+  }
+  :host([console-keys]) .key:not(:disabled):active,
+  :host([console-keys]) .key:not(:disabled)[aria-pressed="true"] {
+    transform: translateY(1px);
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.06) 40%, rgba(255, 255, 255, 0.1));
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+  }
+  :host([console-keys]) .key:disabled { background-image: none; box-shadow: none; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    :host([console-keys]) .key { transition: none; }
+  }
+`;

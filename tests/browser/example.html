@@ -93,6 +93,26 @@
     form().edit({ show: "both", compact: true });
     check("FE-1 settings", same(settings.sent.at(-1), { type: "custom:example-keys", views: { compact: true } }), `defaults are left out (${JSON.stringify(settings.sent.at(-1))})`);
 
+    // A key that is always filled; Console keys; a feature with nothing to show; a box in a scaled card
+    const holder = document.createElement("div");
+    holder.style.cssText = "width: 200px; transform: scale(0.5); transform-origin: 0 0";
+    const warning = document.createElement("example-warning");
+    holder.append(warning);
+    document.body.append(holder);
+    await wait(20);
+    const key = deep(warning, ".key")[0];
+    const fill = getComputedStyle(key, "::before").backgroundColor;
+    check("KEY-1 always filled", fill !== "rgb(255, 166, 0)" && contrast("rgb(255, 255, 255)", fill) >= 4.5, `a warning's fill is adjusted for its text (${fill})`);
+    const flat = getComputedStyle(key).backgroundImage;
+    warning.setAttribute("console-keys", "");
+    check("KEY-2 console", flat === "none" && getComputedStyle(key).backgroundImage.includes("gradient"), "the keys are raised only with Console");
+    check("LAY-1 box", same(warning.box, { x: 0, y: 0, w: 100, h: 42 }), `in the card's own pixels, also when it is scaled (${JSON.stringify(warning.box)})`);
+    warning.warning = false;
+    check("LAY-2 nothing to show", warning.offsetHeight === 0, "takes no place");
+    warning.warning = true;
+    check("LAY-2 nothing to show", warning.offsetHeight === 42, "and comes back");
+    holder.remove();
+
     // The editor: another device, and an option of the card's
     const editor = placeEditor(await customElements.get("example-card").getConfigElement(), { type: "custom:example-card", entity: "light.desk" }, makeHass());
     await until(() => tileEditorOf(editor));

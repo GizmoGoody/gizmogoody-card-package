@@ -2,10 +2,10 @@
 // also shows how a card uses them.
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import {
-  amongFeatures, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, checkInteractions, checkOptions,
-  COMPACT_FIELD, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
+  amongFeatures, boxIn, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, checkInteractions, checkOptions,
+  COMPACT_FIELD, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
   doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
-  groupOf, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
+  groupOf, hideFeature, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
   minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, setCompact, showField,
   showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
   type Config, type HomeAssistant, type Interactions, type OptionGroup, type OptionGroups, type TileEditor, type View,
@@ -340,6 +340,29 @@ class ExampleBar extends LitElement {
   }
 }
 
+/** A key that is always filled, as a warning is; it takes no place without a warning. Its box is measured in its own pixels. */
+class ExampleWarning extends LitElement {
+  static override styles = [css`
+    :host { display: block; }
+    .key { position: relative; width: 100px; height: 42px; border: 0; color: #fff; background-color: #333; }
+    .key::before { content: ""; position: absolute; inset: 0; background: var(--key-fill, #ffa600); }
+    .key > * { position: relative; }
+  `, consoleKeyStyles];
+  set warning(on: boolean) {
+    hideFeature(this, !on);
+  }
+  get box() {
+    return boxIn(this, this.renderRoot.querySelector(".key")!);
+  }
+  protected override updated(): void {
+    fillKeys(this.renderRoot, "::before");
+  }
+  protected override render(): TemplateResult {
+    return html`<button class="key" data-filled><span>Lid open</span></button>`;
+  }
+}
+
+define("example-warning", ExampleWarning);
 define("example-bar", ExampleBar);
 define(TYPE, ExampleCard);
 define(`${TYPE}-editor`, ExampleCardEditor);

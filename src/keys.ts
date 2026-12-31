@@ -49,12 +49,15 @@ export function fillFor(own: string, text: string, opacity = 1): string {
  *
  *   button[aria-pressed="true"] { background: var(--key-fill, var(--c)); }
  *
+ * A key that is always filled, whether it is selected or not (such as a
+ * warning), has the data-filled attribute, and is filled the same way.
+ *
  * layer is the pseudo-element that has the fill, when it is not the key
  * itself. The fill's color must have no transition. Call it each time the
  * feature is drawn, and when the card's style changes the text's color.
  */
 export function fillKeys(root: ParentNode, layer?: "::before" | "::after"): void {
-  for (const key of root.querySelectorAll<HTMLElement>('[aria-pressed="true"]:not(:disabled), [aria-checked="true"]:not(:disabled)')) {
+  for (const key of root.querySelectorAll<HTMLElement>(':is([aria-pressed="true"], [aria-checked="true"], [data-filled]):not(:disabled)')) {
     // The key's own color, without the fill set before
     key.style.removeProperty("--key-fill");
     const text = paintedColor(getComputedStyle(key).color);
