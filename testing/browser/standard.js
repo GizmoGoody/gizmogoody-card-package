@@ -196,6 +196,15 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     };
     let checked = 0;
     const wrong = [];
+    // The colors count once they have stopped changing, and a fill may fade in. The browser's animation clock can lag behind wait() in these tests,
+    // so the fades are ended here instead of waited for. Endless animations go on.
+    const settled = (state) =>
+      until(() => {
+        const fades = featuresShown(expanded).flatMap(controls).flatMap((el) => el.getAnimations({ subtree: true }))
+          .filter((a) => a.playState !== "finished" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+        for (const fade of fades) fade.finish();
+        return !fades.length;
+      }).then((ended) => ended || wrong.push(`${state}: the keys do not stop changing`));
     const nameOf = (el) => el.getAttribute("aria-label") ?? textOf(el);
     const compare = (state) => {
       for (const feature of featuresShown(expanded)) {
@@ -214,13 +223,15 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
         }
       }
     };
+    await settled("as it is");
     compare("as it is");
     // Every key the other way around, so that each one is seen selected and not
     const keys = featuresShown(expanded).flatMap(controls);
     for (const name of ["aria-pressed", "aria-checked"])
       for (const key of keys) if (key.hasAttribute(name)) key.setAttribute(name, String(key.getAttribute(name) !== "true"));
     for (const element of new Set(keys.map((key) => key.getRootNode().host))) element?.fillKeys?.();
-    await wait(300);
+    await wait(50);
+    await settled("the other way around");
     compare("the other way around");
     std("STD-12 colors", checked > 0 && wrong.length === 0, `keys and read-outs have the card's text color, and a filled key one color that can be read on it (${wrong.join(" | ") || `${checked} compared`})`);
   }

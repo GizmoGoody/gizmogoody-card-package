@@ -261,8 +261,11 @@ class ExampleCardEditor extends LitElement {
 class ExampleKeys extends LitElement {
   static override styles = css`
     div { display: flex; gap: 8px; height: var(--feature-height, 42px); }
-    button { flex: 1; border: 0; border-radius: var(--feature-border-radius, 12px); background: rgba(127, 127, 127, 0.2); color: var(--primary-text-color); font: inherit; }
-    button[aria-pressed="true"] { background: var(--key-fill, var(--info-color, #039be5)); color: var(--key-text, #fff); }
+    button { flex: 1; border: 0; border-radius: var(--feature-border-radius, 12px); background: color-mix(in srgb, var(--primary-text-color, #141414) 15%, var(--ha-card-background, var(--card-background-color, #fff))); color: var(--primary-text-color); font: inherit; position: relative; isolation: isolate; overflow: hidden; }
+    /* The fill is a layer that fades in slowly over an opaque key, which the standard checks have to wait for (STD-12) */
+    button::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 600ms; }
+    button[aria-pressed="true"]::before { background: var(--key-fill, var(--info-color, #039be5)); opacity: 1; }
+    button[aria-pressed="true"] { color: var(--key-text, #fff); }
   `;
   static override properties = { hass: { attribute: false } };
   declare hass?: HomeAssistant;
@@ -283,7 +286,7 @@ class ExampleKeys extends LitElement {
     this.fillKeys();
   }
   fillKeys(): void {
-    fillKeys(this.renderRoot);
+    fillKeys(this.renderRoot, "::before");
   }
   protected override render(): TemplateResult {
     const state = this.hass?.states[this.context?.entity_id ?? ""]?.state;
