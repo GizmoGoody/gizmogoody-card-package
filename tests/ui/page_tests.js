@@ -23,5 +23,6 @@
     { name: "night", config: { ...config, name: "Night", style: { finish: "night" } } },
     { name: "snow, not connected", config: { ...config, entity: "light.shelf", name: "Snow", style: { finish: "snow" } } },
     { name: "a title left out", config: { ...config, name: "Left out" }, unmeasured: { selector: "ha-tile-info", reason: "to test leaving a text out" } },
+    { name: "every text left out", config: { ...config, name: "All left out", features: [] }, unmeasured: { selector: "ha-tile-info", reason: "to test leaving a text out" } },
   ]);
 })();

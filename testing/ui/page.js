@@ -370,7 +370,7 @@
         ...(missing ? ["unmeasured finds no text: remove it, or correct its selector"] : []),
         ...(left.length ? [`not measured (${reason}): ${left.map(({ text }) => text).join(", ")}`] : []),
       ].join("; ");
-      return { name: `readability: ${name}`, ok: !hard.length && !missing && measured.length > 0, detail };
+      return { name: `readability: ${name}`, ok: !hard.length && !missing && measured.length + left.length > 0, detail };
     });
   }
 
