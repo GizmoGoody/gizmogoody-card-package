@@ -69,7 +69,10 @@ jobs:
           echo "CARD_FILE=$FILE" >> "$GITHUB_ENV"
           if [ -n "$BASELINE" ]; then
             git worktree add "$RUNNER_TEMP/baseline" "$BASELINE"
-            (cd "$RUNNER_TEMP/baseline" && build)
+            # A version from before the card had a build has its file at the root
+            if [ -f "$RUNNER_TEMP/baseline/package.json" ]; then (cd "$RUNNER_TEMP/baseline" && build)
+            else FILE="$(basename "$FILE")"; fi
+            test -f "$RUNNER_TEMP/baseline/$FILE"
             echo "BASELINE_FILE=$RUNNER_TEMP/baseline/$FILE" >> "$GITHUB_ENV"
           fi
 
