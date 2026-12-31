@@ -148,7 +148,7 @@ class ExampleCard extends LitElement {
         showsConnection(optionsOf(config, "badges", GROUPS).connection, connected)
           ? connected
             ? { icon: "mdi:wifi", color: "var(--blue-color, #2196f3)", label: "Connected" }
-            : { icon: "mdi:wifi-off", color: "var(--secondary-text-color)", label: "Not connected" }
+            : { entity: { hass, stateObj: hass.states[sensorOf(hass, config.entity)!] }, color: "var(--secondary-text-color)", label: "Not connected" }
           : undefined,
         surface,
       )}

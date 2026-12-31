@@ -77,6 +77,10 @@
     await wait(50);
     check("IB-4 connection", !badges(only).connection && badges(off).connection?.title === "Not connected", "shown only when not connected");
 
+    const entityIcon = badges(off).connection.querySelector("ha-state-icon");
+    check("IB-5 entity icon", entityIcon?.stateObj?.entity_id?.startsWith("binary_sensor.") && entityIcon.hass && getComputedStyle(entityIcon).getPropertyValue("--mdc-icon-size").trim() === "16px" && badges(off).connection.classList.contains("icon"),
+      "a badge can have an entity's own icon, at the size of the others");
+
     // Interactions: the card's own actions, and Home Assistant's
     const hass = makeHass();
     const own = placeCard("own action", { entity: "light.desk", icon_tap_action: { action: "toggle-light" }, hold_action: { action: "toggle" } }, hass);

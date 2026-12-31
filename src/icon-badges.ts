@@ -4,7 +4,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { readableOn } from "./contrast.js";
-import type { Config } from "./ha.js";
+import type { Config, HassEntity, HomeAssistant } from "./ha.js";
 import { menuField } from "./menus.js";
 import type { OptionSpec } from "./options.js";
 
@@ -14,6 +14,8 @@ export interface IconBadge {
   /** A letter or number, in a colored circle; or an icon, colored, without a circle. */
   text?: string;
   icon?: string;
+  /** An entity's own icon, as Home Assistant shows it (its state's or the integration's too), in place of icon. */
+  entity?: { hass: HomeAssistant; stateObj: HassEntity };
   /** Any CSS color. */
   color: string;
   /** What it says, for a pointer resting on it and for assistive technology. */
@@ -68,7 +70,8 @@ export const iconBadgeStyles = css`
   .icon-badge.light {
     --icon-badge-halo: rgba(255, 255, 255, 0.95);
   }
-  .icon-badge ha-icon {
+  .icon-badge ha-icon,
+  .icon-badge ha-state-icon {
     --mdc-icon-size: 16px;
     display: flex;
     width: 16px;
@@ -84,14 +87,18 @@ export const iconBadge = (
 ): TemplateResult | typeof nothing =>
   badge
     ? html`<span
-        class="icon-badge ${badge.icon ? "icon" : "text"} ${surface}"
+        class="icon-badge ${badge.entity || badge.icon ? "icon" : "text"} ${surface}"
         data-badge=${kind}
         data-text-color=${ifDefined(badge.textColor)}
         role="img"
         title=${badge.label}
         aria-label=${badge.label}
         style=${styleMap({ "--icon-badge-color": badge.color })}
-        >${badge.icon ? html`<ha-icon aria-hidden="true" .icon=${badge.icon}></ha-icon>` : badge.text}</span
+        >${badge.entity
+          ? html`<ha-state-icon aria-hidden="true" .hass=${badge.entity.hass} .stateObj=${badge.entity.stateObj}></ha-state-icon>`
+          : badge.icon
+            ? html`<ha-icon aria-hidden="true" .icon=${badge.icon}></ha-icon>`
+            : badge.text}</span
       >`
     : nothing;
 
