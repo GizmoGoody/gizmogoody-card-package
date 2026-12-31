@@ -171,7 +171,7 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     std("STD-11 names", unnamed.length === 0, `every key has a name (${unnamed.map((el) => el.outerHTML.slice(0, 80)).join(" | ") || "all named"})`);
   }
 
-  // STD-12: in a feature, the icons and text of keys and read-outs have one color; those of a filled key (selected, or a warning) have one that reads on its fill.
+  // STD-12: in a feature, the icons and text of keys and read-outs have one color; those of a filled key (selected, or a warning) are white, or dark on a yellow, orange or pale fill, and read on it.
   // A feature's element has a fillKeys method (see the package's fillKeys), which is called after its keys are turned over
   if (!skip["STD-12"]) {
     const expanded = placeCard("standard: colors", { ...config, views: { ...config.views, card_load: "expanded" } }, hass);
@@ -205,6 +205,8 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
         for (const fade of fades) fade.finish();
         return !fades.length;
       }).then((ended) => ended || wrong.push(`${state}: the keys do not stop changing`));
+    // The standard's color on a fill (the package's keyColors): white where the fill carries it, or else dark
+    const inkOn = (fill) => (contrast("#fff", fill) >= 2.5 ? "rgb(255, 255, 255)" : "rgb(20, 20, 20)");
     const nameOf = (el) => el.getAttribute("aria-label") ?? textOf(el);
     const compare = (state) => {
       for (const feature of featuresShown(expanded)) {
@@ -220,6 +222,7 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
           checked += own.length;
           if (own.length > 1) wrong.push(`${state}: ${nameOf(el)} has ${own.join(" and ")}`);
           else if (own.length && fill && contrast(own[0], fill) < 4.5) wrong.push(`${state}: ${nameOf(el)} has ${own[0]} on ${fill}, ${contrast(own[0], fill).toFixed(1)}:1`);
+          else if (own.length && fill && own[0] !== inkOn(fill)) wrong.push(`${state}: ${nameOf(el)} has ${own[0]} on ${fill}, where the standard has ${inkOn(fill)}`);
         }
       }
     };
@@ -233,6 +236,6 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     await wait(50);
     await settled("the other way around");
     compare("the other way around");
-    std("STD-12 colors", checked > 0 && wrong.length === 0, `keys and read-outs have the card's text color, and a filled key one color that can be read on it (${wrong.join(" | ") || `${checked} compared`})`);
+    std("STD-12 colors", checked > 0 && wrong.length === 0, `keys and read-outs have the card's text color, and a filled key white ones, or dark on a light fill, that can be read on it (${wrong.join(" | ") || `${checked} compared`})`);
   }
 };
