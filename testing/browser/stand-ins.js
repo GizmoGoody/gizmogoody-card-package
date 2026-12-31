@@ -539,7 +539,7 @@ customElements.define(
     constructor() {
       super();
       this.attachShadow({ mode: "open" }).innerHTML = `<style>
-      :host { height: 100%; width: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+      :host { height: 100%; width: 100%; display: flex; flex-direction: column; justify-content: space-between; --ha-ripple-hover-opacity: 0.04; }
       .container { margin: calc(-1 * var(--ha-card-border-width, 1px)); display: flex; flex-direction: column; flex: 1; }
       .row { display: flex; flex-direction: column; flex: 1; min-width: 0; }
       .container.inline .row { flex-direction: row; }
@@ -708,6 +708,11 @@ customElements.define(
       for (const group of Object.values(this.groups ?? {})) group.hass = this._hass;
     }
 
+    // Home Assistant's: one for the title (two when vertical), and one for each feature
+    getCardSize() {
+      return 1 + (this.config?.vertical ? 1 : 0) + (this.config?.features?.length ?? 0);
+    }
+
     // Home Assistant's: a row for the title (two when vertical) and one for each feature below
     getGridOptions() {
       const features = this.config?.features ?? [];
@@ -827,6 +832,11 @@ customElements.define(
 
     get config() {
       return this._config;
+    }
+
+    /** The form's layout, as ha-form's schema. */
+    get schema() {
+      return this._schema();
     }
 
     /** The fields its form shows, those in groups included. */

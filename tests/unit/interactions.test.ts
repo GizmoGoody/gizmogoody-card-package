@@ -42,6 +42,9 @@ describe("interactions", () => {
 
   it("refuse a misspelled action of the card's, naming those there are", () => {
     expect(() => checkInteractions({ tap_action: { action: "view-expnded" } }, SPEC)).toThrow("Unknown tap_action.action: view-expnded. Use view-compact, view-expanded, view-cycle or toggle-connection, or a Home Assistant action");
+    // A part without views, such as a member of a group
+    expect(() => checkInteractions({ tap_action: { action: "view-compact" } }, { actions: { "toggle-connection": SPEC.actions["toggle-connection"] }, defaults: {} }, "members[0]"))
+      .toThrow("Unknown members[0].tap_action.action: view-compact. Use toggle-connection, or a Home Assistant action");
     expect(() => checkInteractions({ tap_action: { action: "toggle" }, hold_action: { action: "perform-action" } }, SPEC)).not.toThrow();
   });
 });

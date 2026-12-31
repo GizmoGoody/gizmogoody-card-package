@@ -64,7 +64,8 @@ export const doesAny = (config: Config | undefined, actions: string[], spec: Int
 /** Check the interactions; one of the card's actions misspelled (view-… or toggle-…) throws, naming those there are. */
 export function checkInteractions(config: Config, spec: Interactions, where = ""): void {
   const names = Object.keys(spec.actions);
-  const starts = [...new Set(names.map((name) => name.slice(0, name.indexOf("-") + 1)).filter(Boolean))];
+  // The views' actions are always a card's own: a part without views (such as a member) refuses them
+  const starts = [...new Set(["view-", ...names.map((name) => name.slice(0, name.indexOf("-") + 1)).filter(Boolean)])];
   for (const i of INTERACTIONS) {
     const action = config[i]?.action;
     if (typeof action === "string" && !names.includes(action) && starts.some((start) => action.startsWith(start)))
