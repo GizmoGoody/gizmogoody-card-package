@@ -10,7 +10,7 @@ Pin one version, by its tag, in the card's `package.json`:
 
 ```json
 "dependencies": {
-  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.14",
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.15",
   "lit": "3.3.1"
 }
 ```
@@ -25,7 +25,7 @@ Pin one version, by its tag, in the card's `package.json`:
 | Menus and help, Features style, Show | `src/menus.ts` | Labels and help |
 | Icon badges, Connection badge | `src/icon-badges.ts` | What each badge says, and its color |
 | Readable colors on any background | `src/contrast.ts` | The colors, with a theme's variables resolved |
-| Selected keys: the same icon and text color as the other keys, on a fill they can be read on | `src/keys.ts` | A fill that uses `--key-fill` |
+| Filled keys (selected, or a warning): white icons and text, or dark ones on a yellow, orange or pale color, on a fill they can be read on | `src/keys.ts` | A fill that uses `--key-fill`, and a text color that uses `--key-text` |
 | Features: their places in two columns, boxes behind them, Console keys, a feature with nothing to show | `src/layout.ts` | Which features are tall or full width |
 | Interactions | `src/interactions.ts` | Its actions, and the default for each interaction |
 | Views, and what the browser remembers | `src/views.ts` | When a view changes by itself |
@@ -63,7 +63,7 @@ permissions:
   contents: read
 jobs:
   ui:
-    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.14
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.15
     with:
       card: example-card
       level: ${{ inputs.level || 'basic' }}

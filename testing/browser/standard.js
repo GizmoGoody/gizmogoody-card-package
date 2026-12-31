@@ -171,7 +171,8 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     std("STD-11 names", unnamed.length === 0, `every key has a name (${unnamed.map((el) => el.outerHTML.slice(0, 80)).join(" | ") || "all named"})`);
   }
 
-  // STD-12: in a feature, the icons and text of keys and read-outs have one color, selected or not
+  // STD-12: in a feature, the icons and text of keys and read-outs have one color; those of a filled key (selected, or a warning) have one that reads on its fill.
+  // A feature's element has a fillKeys method (see the package's fillKeys), which is called after its keys are turned over
   if (!skip["STD-12"]) {
     const expanded = placeCard("standard: colors", { ...config, views: { ...config.views, card_load: "expanded" } }, hass);
     await until(() => tileOf(expanded) && featuresShown(expanded).length === config.features.length, 1000);
@@ -184,14 +185,33 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
       const colored = parts.filter((part) => /^ha-(state-|svg-)?icon$/.test(part.localName) || [...part.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()));
       return colored.map((part) => getComputedStyle(part).color);
     };
+    // A filled key's fill, on the key or on a layer of its own
+    const FILLED = '[aria-pressed="true"], [aria-checked="true"], [data-filled]';
+    const fillOf = (el) => {
+      for (const layer of ["::before", "::after", undefined]) {
+        const style = getComputedStyle(el, layer);
+        if ((!layer || style.content !== "none") && style.opacity === "1" && /^rgb\(|^color\(srgb [^/]*\)$/.test(style.backgroundColor)) return style.backgroundColor;
+      }
+      return undefined;
+    };
     let checked = 0;
     const wrong = [];
+    const nameOf = (el) => el.getAttribute("aria-label") ?? textOf(el);
     const compare = (state) => {
       for (const feature of featuresShown(expanded)) {
-        const found = controls(feature).flatMap((el) => colors(el).map((color) => [el, color]));
-        checked += found.length;
-        const all = [...new Set(found.map(([, color]) => color))];
-        if (all.length > 1) wrong.push(`${state}: ${all.map((color) => `${color} (${found.find(([, c]) => c === color)[0].getAttribute("aria-label")})`).join(", ")}`);
+        const all = controls(feature);
+        // The keys that are not filled, and the read-outs: the card's text color
+        const plain = all.filter((el) => !el.matches(FILLED)).flatMap((el) => colors(el).map((color) => [el, color]));
+        const different = [...new Set(plain.map(([, color]) => color))];
+        if (different.length > 1) wrong.push(`${state}: ${different.map((color) => `${color} (${nameOf(plain.find(([, c]) => c === color)[0])})`).join(", ")}`);
+        checked += plain.length;
+        for (const el of all.filter((key) => key.matches(FILLED))) {
+          const own = [...new Set(colors(el))];
+          const fill = fillOf(el);
+          checked += own.length;
+          if (own.length > 1) wrong.push(`${state}: ${nameOf(el)} has ${own.join(" and ")}`);
+          else if (own.length && fill && contrast(own[0], fill) < 4.5) wrong.push(`${state}: ${nameOf(el)} has ${own[0]} on ${fill}, ${contrast(own[0], fill).toFixed(1)}:1`);
+        }
       }
     };
     compare("as it is");
@@ -199,8 +219,9 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     const keys = featuresShown(expanded).flatMap(controls);
     for (const name of ["aria-pressed", "aria-checked"])
       for (const key of keys) if (key.hasAttribute(name)) key.setAttribute(name, String(key.getAttribute(name) !== "true"));
+    for (const element of new Set(keys.map((key) => key.getRootNode().host))) element?.fillKeys?.();
     await wait(300);
     compare("the other way around");
-    std("STD-12 colors", checked > 0 && wrong.length === 0, `icons and text have one color in each feature, selected or not (${wrong.join(" | ") || `${checked} compared`})`);
+    std("STD-12 colors", checked > 0 && wrong.length === 0, `keys and read-outs have the card's text color, and a filled key one color that can be read on it (${wrong.join(" | ") || `${checked} compared`})`);
   }
 };

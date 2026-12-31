@@ -262,7 +262,7 @@ class ExampleKeys extends LitElement {
   static override styles = css`
     div { display: flex; gap: 8px; height: var(--feature-height, 42px); }
     button { flex: 1; border: 0; border-radius: var(--feature-border-radius, 12px); background: rgba(127, 127, 127, 0.2); color: var(--primary-text-color); font: inherit; }
-    button[aria-pressed="true"] { background: var(--key-fill, var(--info-color, #039be5)); }
+    button[aria-pressed="true"] { background: var(--key-fill, var(--info-color, #039be5)); color: var(--key-text, #fff); }
   `;
   static override properties = { hass: { attribute: false } };
   declare hass?: HomeAssistant;
@@ -280,6 +280,9 @@ class ExampleKeys extends LitElement {
     this.requestUpdate();
   }
   protected override updated(): void {
+    this.fillKeys();
+  }
+  fillKeys(): void {
     fillKeys(this.renderRoot);
   }
   protected override render(): TemplateResult {
@@ -344,7 +347,7 @@ class ExampleBar extends LitElement {
 class ExampleWarning extends LitElement {
   static override styles = [css`
     :host { display: block; }
-    .key { position: relative; width: 100px; height: 42px; border: 0; color: #fff; background-color: #333; }
+    .key { position: relative; width: 100px; height: 42px; border: 0; color: var(--key-text, #fff); background-color: #333; }
     .key::before { content: ""; position: absolute; inset: 0; background: var(--key-fill, #ffa600); }
     .key > * { position: relative; }
   `, consoleKeyStyles];

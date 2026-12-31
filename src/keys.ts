@@ -1,7 +1,7 @@
-// The keys of a feature. A selected key keeps the icon and text color of the
-// feature's other keys, whatever Show is set to; its fill is what changes, so
-// that they can be read on it.
-import { readableColor } from "./contrast.js";
+// The keys of a feature. A key that is not filled has the card's text color,
+// whatever Show is set to. A filled one (selected, or a warning) has white
+// icons and text, or dark ones on a light color, on every card.
+import { contrastOf, readableColor } from "./contrast.js";
 
 let pen: CanvasRenderingContext2D | null | undefined;
 
@@ -43,27 +43,47 @@ export function fillFor(own: string, text: string, opacity = 1): string {
   return fill;
 }
 
+// The text of a filled key: white, as on Home Assistant's own selected
+// buttons, or dark where the color is too light for it
+const LIGHT = "#ffffff";
+const DARK = "#141414";
+// White's least contrast on a color that carries it. HA's blue has 3.1:1,
+// green 2.8:1 and red 3.7:1; orange (2.2:1), yellow and pale colors would
+// turn brown, olive or gray before white can be read on them
+const CARRIES_LIGHT = 2.5;
+
 /**
- * Fill the selected keys in root so that their text can be read (see
- * fillFor). A card's styles use the result, and its own color without one:
+ * A filled key's colors, from its own color (#rrggbb): white text, on the
+ * color made darker only as far as white needs for 4.5:1; or, on a yellow,
+ * orange or pale color, dark text on the color as it is.
+ */
+export function keyColors(own: string): { fill: string; text: string } {
+  return contrastOf(LIGHT, own)! >= CARRIES_LIGHT ? { fill: fillFor(own, LIGHT), text: LIGHT } : { fill: own, text: DARK };
+}
+
+/**
+ * Color the filled keys in root so that their icons and text can be read
+ * (see keyColors). A card's styles use both results, with its own color as
+ * the fill until then:
  *
- *   button[aria-pressed="true"] { background: var(--key-fill, var(--c)); }
+ *   button[aria-pressed="true"] { background: var(--key-fill, var(--c)); color: var(--key-text, #fff); }
  *
- * A key that is always filled, whether it is selected or not (such as a
- * warning), has the data-filled attribute, and is filled the same way.
+ * The icons take the key's color. A key that is always filled, whether it is
+ * selected or not (such as a warning), has the data-filled attribute, and is
+ * colored the same way.
  *
  * layer is the pseudo-element that has the fill, when it is not the key
  * itself. The fill's color must have no transition. Call it each time the
- * feature is drawn, and when the card's style changes the text's color.
+ * feature is drawn, and when the theme or the card's style changes.
  */
 export function fillKeys(root: ParentNode, layer?: "::before" | "::after"): void {
   for (const key of root.querySelectorAll<HTMLElement>(':is([aria-pressed="true"], [aria-checked="true"], [data-filled]):not(:disabled)')) {
     // The key's own color, without the fill set before
     key.style.removeProperty("--key-fill");
-    const text = paintedColor(getComputedStyle(key).color);
     const own = paintedColor(getComputedStyle(key, layer).backgroundColor);
-    if (!text || !own) continue;
-    const fill = fillFor(own.hex, text.hex, text.opacity);
+    if (!own) continue;
+    const { fill, text } = keyColors(own.hex);
     if (fill !== own.hex) key.style.setProperty("--key-fill", fill);
+    key.style.setProperty("--key-text", text);
   }
 }

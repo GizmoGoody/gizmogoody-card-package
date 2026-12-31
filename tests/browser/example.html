@@ -113,7 +113,7 @@
     await wait(20);
     const key = deep(warning, ".key")[0];
     const fill = getComputedStyle(key, "::before").backgroundColor;
-    check("KEY-1 always filled", fill !== "rgb(255, 166, 0)" && contrast("rgb(255, 255, 255)", fill) >= 4.5, `a warning's fill is adjusted for its text (${fill})`);
+    check("KEY-1 always filled", fill === "rgb(255, 166, 0)" && getComputedStyle(key).color === "rgb(20, 20, 20)", `an orange warning keeps its color, with dark text (${fill}, ${getComputedStyle(key).color})`);
     const flat = getComputedStyle(key).backgroundImage;
     warning.setAttribute("console-keys", "");
     check("KEY-2 console", flat === "none" && getComputedStyle(key).backgroundImage.includes("gradient"), "the keys are raised only with Console");
