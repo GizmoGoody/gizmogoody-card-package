@@ -15,7 +15,7 @@
     const [connection, mode] = [middle(badge("connection")), middle(badge("mode"))];
     expect(connection.x > icon.x + 8 && connection.y > icon.y + 8, "the connection is not at the bottom right");
     expect(mode.x < icon.x - 8 && mode.y > icon.y + 8, "the mode is not at the bottom left");
-    expect(deep(card, ".icon-badge ha-icon")[0].getBoundingClientRect().width === 16, "the icon is not 16 px");
+    expect(deep(card, ".icon-badge ha-state-icon")[0].getBoundingClientRect().width === 16, "the icon is not 16 px");
   });
 
   test("LAY-3 corners: the same in every view with a theme of very round corners", async () => {
