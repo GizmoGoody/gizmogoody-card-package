@@ -64,10 +64,14 @@ export const iconBadgeStyles = css`
     color: var(--icon-badge-color);
     filter: drop-shadow(0 0 1px var(--icon-badge-halo)) drop-shadow(0 0 2px var(--icon-badge-halo));
   }
+  /* A badge is outside the tile card, so without this its gray would be the
+     theme's, which disappears on a light finish in a dark theme */
   .icon-badge.dark {
+    --secondary-text-color: #dadada;
     --icon-badge-halo: rgba(0, 0, 0, 0.9);
   }
   .icon-badge.light {
+    --secondary-text-color: #3c434b;
     --icon-badge-halo: rgba(255, 255, 255, 0.95);
   }
   .icon-badge ha-icon,
@@ -137,7 +141,7 @@ export interface ConnectionIcons {
   off: string;
 }
 
-/** What the Connection badge shows, the same on every card: blue while connected, the theme's gray and "Not connected" while not. label is for while connected. */
+/** What the Connection badge shows, the same on every card: blue while connected, gray (the theme's, or one that suits the finish) and "Not connected" while not. label is for while connected. */
 export const connectionLook = (connected: boolean, { icon, entity, off }: ConnectionIcons, label = "Connected"): IconBadge =>
   connected
     ? { ...(entity ? { entity } : { icon }), color: "var(--blue-color, #2196f3)", label }

@@ -92,6 +92,15 @@
     await wait(50);
     check("IB-4 connection", !badges(only).connection && badges(off).connection?.title === "Not connected", "shown only when not connected");
 
+    // The gray of Not connected suits the finish, whatever the theme's is
+    for (const [finish, gray] of [["night", "rgb(218, 218, 218)"], ["snow", "rgb(60, 67, 75)"], ["none", "rgb(1, 2, 3)"]]) {
+      const card = placeCard(`not connected, ${finish}`, { entity: "light.shelf", style: { finish } }, makeHass());
+      card.style.setProperty("--secondary-text-color", "rgb(1, 2, 3)");
+      await until(() => badges(card).connection?.dataset.placed !== undefined);
+      const { color } = getComputedStyle(badges(card).connection);
+      check("IB-6 gray", color === gray, `${finish}: ${color}`);
+    }
+
     const entityIcon = badges(card).connection.querySelector("ha-state-icon");
     check("IB-5 entity icon", entityIcon?.stateObj?.entity_id?.startsWith("binary_sensor.") && entityIcon.hass && getComputedStyle(entityIcon).getPropertyValue("--mdc-icon-size").trim() === "16px" && badges(off).connection.classList.contains("icon"),
       "a badge can have an entity's own icon, at the size of the others");
