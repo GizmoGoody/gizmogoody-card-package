@@ -139,7 +139,8 @@ export const DISABLED_TEXT = { dark: "rgba(255, 255, 255, .38)", light: "rgba(0,
  * disappear. tone: whether the finish is dark or light; undefined without a
  * finish, which gives the theme's colors back. Home Assistant's menus color
  * their disabled text with --disabled-color, so it is set on the menus
- * alone: on the whole card it would also change disabled sliders. A menu on a
+ * alone: on the whole card it would also change disabled sliders. A menu's
+ * background has the same color, and keeps the theme's. A menu on a
  * background of its own can have another tone than the card.
  * Call it after each update of the tile card, once its features are drawn.
  */
@@ -148,7 +149,13 @@ export function disabledText(tile: HTMLElement | null | undefined, tone: "dark" 
     on ? el.style.setProperty(property, DISABLED_TEXT[on]) : el.style.removeProperty(property);
   if (!tile) return;
   set(tile, "--disabled-text-color", tone);
-  for (const menu of findAllDeep(tile.shadowRoot, "ha-control-select-menu")) set(menu as HTMLElement, "--disabled-color", menuTone);
+  // The theme's color, as it is on the tile, for the menus' background
+  tile.style.setProperty("--menu-background", "var(--disabled-color)");
+  for (const menu of findAllDeep(tile.shadowRoot, "ha-control-select-menu") as HTMLElement[]) {
+    set(menu, "--disabled-color", menuTone);
+    if (menuTone) menu.style.setProperty("--control-select-menu-background-color", "var(--menu-background)");
+    else menu.style.removeProperty("--control-select-menu-background-color");
+  }
 }
 
 /** Whether a card takes the section's full width, in every view: its features inline, and not vertical. position is the card's own default. */

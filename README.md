@@ -10,7 +10,7 @@ Pin one version, by its tag, in the card's `package.json`:
 
 ```json
 "dependencies": {
-  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.21",
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.22",
   "lit": "3.3.1"
 }
 ```
@@ -64,7 +64,7 @@ permissions:
   contents: read
 jobs:
   ui:
-    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.21
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.22
     with:
       card: example-card
       level: ${{ inputs.level || 'basic' }}

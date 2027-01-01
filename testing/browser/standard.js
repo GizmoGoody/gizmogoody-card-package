@@ -197,10 +197,10 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     window.localStorage.clear();
   }
 
-  // STD-17: on a finish, disabled text is faded the same on dark and light, in Home Assistant's menus too, and nothing else disabled changes
+  // STD-17: on a finish, disabled text is faded the same on dark and light, in Home Assistant's menus too, and no background or slider changes
   if (!skip["STD-17"]) {
     std("STD-17 disabled", !!finishes, "the page gives a dark and a light finish");
-    const colors = { dark: [255, 255, 255, 0.38], light: [0, 0, 0, 0.38], none: [] };
+    const colors = { dark: [255, 255, 255, 0.38], light: [0, 0, 0, 0.38], none: [] }; // none: the theme's
     const read = (el, name) => (getComputedStyle(el).getPropertyValue(name).match(/[\d.]+/g) ?? []).map(Number);
     for (const [tone, changes] of Object.entries(finishes ? { ...finishes, none: undefined } : {})) {
       window.localStorage.clear();
@@ -213,10 +213,13 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
       let menu = deep(last, "ha-control-select-menu")[0];
       if (!menu) (last.shadowRoot ?? last).append((menu = document.createElement("ha-control-select-menu")));
       card.hass = { ...hass };
+      // The menu's background, which Home Assistant gives the same color, stays the theme's
+      card.style.setProperty("--disabled-color", "rgb(1, 2, 3)");
+      const background = () => read(menu, "--control-select-menu-background-color");
       const good = () =>
-        same(read(menu, "--disabled-color"), colors[tone]) && (!changes || same(read(last, "--disabled-text-color"), colors[tone])) && read(last, "--disabled-color").length === 0;
+        (!changes || same(background(), [1, 2, 3])) && same(read(menu, "--disabled-color"), changes ? colors[tone] : [1, 2, 3]) && (!changes || same(read(last, "--disabled-text-color"), colors[tone])) && same(read(last, "--disabled-color"), [1, 2, 3]);
       await until(good, 1000);
-      std("STD-17 disabled", good(), `${tone}: text ${getComputedStyle(last).getPropertyValue("--disabled-text-color") || "the theme's"}, a menu's ${getComputedStyle(menu).getPropertyValue("--disabled-color") || "the theme's"}`);
+      std("STD-17 disabled", good(), `${tone}: text ${getComputedStyle(last).getPropertyValue("--disabled-text-color") || "the theme's"}, a menu's ${getComputedStyle(menu).getPropertyValue("--disabled-color")} on ${background().join(", ") || "the theme's"}`);
     }
     window.localStorage.clear();
   }
