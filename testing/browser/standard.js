@@ -12,6 +12,7 @@
  *     options: { style: ["finish"], badges: ["connection"] },  // every group, and its options that take a set of values
  *     shown: ["tap_action", "double_tap_action"],              // the interactions with a default (these, unless given)
  *     ownColors: ".heater",         // controls whose icon and text colors have a meaning (a selector), left out of STD-12
+ *     finishes: { dark: { style: { finish: "night" } }, light: { style: { finish: "snow" } } },  // a dark and a light finish, for STD-17
  *     skip: { "STD-5": "why this one does not apply" },  // neither its checks nor its actions run
  *   });
  */
@@ -52,7 +53,7 @@ const UNWANTED = [
   [/\bprototype\b/i, "a development name"],
 ];
 
-window.standardChecks = async ({ product, featureNames = product, device, domain, config, hass, options = {}, shown: withDefault = ["tap_action", "double_tap_action"], ownColors, skip = {} }) => {
+window.standardChecks = async ({ product, featureNames = product, device, domain, config, hass, options = {}, shown: withDefault = ["tap_action", "double_tap_action"], ownColors, finishes, skip = {} }) => {
   const type = window.cardType;
   const full = { type: `custom:${type}`, ...config };
   const std = (title, ok, message) => {
@@ -193,6 +194,30 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     std("STD-16 unavailable", featuresShown(card).length === 0, "a tap does not open it");
     card.hass = hass;
     std("STD-16 unavailable", (await count(all)) === all, `its view is back with the device (${featuresShown(card).length} of ${all} features)`);
+    window.localStorage.clear();
+  }
+
+  // STD-17: on a finish, disabled text is faded the same on dark and light, in Home Assistant's menus too, and nothing else disabled changes
+  if (!skip["STD-17"]) {
+    std("STD-17 disabled", !!finishes, "the page gives a dark and a light finish");
+    const colors = { dark: [255, 255, 255, 0.38], light: [0, 0, 0, 0.38], none: [] };
+    const read = (el, name) => (getComputedStyle(el).getPropertyValue(name).match(/[\d.]+/g) ?? []).map(Number);
+    for (const [tone, changes] of Object.entries(finishes ? { ...finishes, none: undefined } : {})) {
+      window.localStorage.clear();
+      const features = [...config.features, { type: "select-options" }];
+      const changed = changes ?? { style: undefined };
+      const card = placeCard(`standard: disabled text, ${tone}`, { ...config, ...changed, features, views: { ...config.views, card_load: "expanded" } }, hass);
+      await until(() => tileOf(card) && featuresShown(card).length === features.length, 1000);
+      // Home Assistant's menu, as one of its features shows it
+      const last = featuresShown(card).at(-1);
+      let menu = deep(last, "ha-control-select-menu")[0];
+      if (!menu) (last.shadowRoot ?? last).append((menu = document.createElement("ha-control-select-menu")));
+      card.hass = { ...hass };
+      const good = () =>
+        same(read(menu, "--disabled-color"), colors[tone]) && (!changes || same(read(last, "--disabled-text-color"), colors[tone])) && read(last, "--disabled-color").length === 0;
+      await until(good, 1000);
+      std("STD-17 disabled", good(), `${tone}: text ${getComputedStyle(last).getPropertyValue("--disabled-text-color") || "the theme's"}, a menu's ${getComputedStyle(menu).getPropertyValue("--disabled-color") || "the theme's"}`);
+    }
     window.localStorage.clear();
   }
 

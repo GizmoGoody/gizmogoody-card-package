@@ -10,7 +10,7 @@ Pin one version, by its tag, in the card's `package.json`:
 
 ```json
 "dependencies": {
-  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.20",
+  "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.21",
   "lit": "3.3.1"
 }
 ```
@@ -42,7 +42,7 @@ In `tests/browser/` of the card, a page loads the shared files, then runs the st
 python node_modules/@gizmogoody/card-package/testing/browser/run.py
 ```
 
-`standardChecks` has the checks every card takes (STD-1 to STD-16). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`. Controls whose colors have a meaning of their own, such as a temperature in its color of the graph, are given as `ownColors`, a selector.
+`standardChecks` has the checks every card takes (STD-1 to STD-17). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`. Controls whose colors have a meaning of their own, such as a temperature in its color of the graph, are given as `ownColors`, a selector. A dark and a light finish are given as `finishes`.
 
 ## Real Home Assistant tests
 
@@ -64,7 +64,7 @@ permissions:
   contents: read
 jobs:
   ui:
-    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.20
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.21
     with:
       card: example-card
       level: ${{ inputs.level || 'basic' }}

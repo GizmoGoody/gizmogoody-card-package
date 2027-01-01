@@ -1,7 +1,7 @@
 // Where the features sit on the card: below the title in Home Assistant's
 // two-column feature grid, and the boxes a card draws behind them.
 import { css } from "lit";
-import { findDeep, type Config } from "./ha.js";
+import { findAllDeep, findDeep, type Config } from "./ha.js";
 
 /** A feature to place. */
 export interface PlaceItem {
@@ -129,6 +129,26 @@ export function evenColumns(tile: Element | null | undefined): void {
   const beside = list("features-inline")?.style;
   beside?.setProperty("width", `calc(50% - ${gap} / 2)`);
   beside?.setProperty("--feature-height", "var(--ha-space-9, 36px)");
+}
+
+/** Disabled text on a dark and on a light finish: faded, and equally so on both. */
+export const DISABLED_TEXT = { dark: "rgba(255, 255, 255, .38)", light: "rgba(0, 0, 0, .38)" } as const;
+
+/**
+ * The color of disabled text on a finish, where the theme's own can
+ * disappear. tone: whether the finish is dark or light; undefined without a
+ * finish, which gives the theme's colors back. Home Assistant's menus color
+ * their disabled text with --disabled-color, so it is set on the menus
+ * alone: on the whole card it would also change disabled sliders. A menu on a
+ * background of its own can have another tone than the card.
+ * Call it after each update of the tile card, once its features are drawn.
+ */
+export function disabledText(tile: HTMLElement | null | undefined, tone: "dark" | "light" | undefined, menuTone = tone): void {
+  const set = (el: HTMLElement, property: string, on: "dark" | "light" | undefined) =>
+    on ? el.style.setProperty(property, DISABLED_TEXT[on]) : el.style.removeProperty(property);
+  if (!tile) return;
+  set(tile, "--disabled-text-color", tone);
+  for (const menu of findAllDeep(tile.shadowRoot, "ha-control-select-menu")) set(menu as HTMLElement, "--disabled-color", menuTone);
 }
 
 /** Whether a card takes the section's full width, in every view: its features inline, and not vertical. position is the card's own default. */

@@ -3,7 +3,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import {
   amongFeatures, boxIn, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, clampCorners, checkInteractions, checkOptions,
-  cardNotice, compactNote, connectionLook, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
+  cardNotice, compactNote, connectionLook, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, disabledText, DEFAULT_FEATURES_STYLE,
   doesAny, editorStyles, evenColumns, featureSwitches, fullWidth, isAway, noticeStyles, shownView, sizeOptions, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
   groupOf, hideFeature, iconBadge, iconBadgeStyles, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
   minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, showField,
@@ -184,6 +184,8 @@ class ExampleCard extends LitElement {
       if (!frame) return;
       clampCorners(frame, tile);
       evenColumns(tile);
+      const finish = optionsOf(this._config, "style", GROUPS).finish;
+      disabledText(tile, finish === "night" ? "dark" : finish === "snow" ? "light" : undefined);
       placeIconBadges(frame, tile.shadowRoot?.querySelector("ha-tile-icon"));
     });
   }
