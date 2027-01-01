@@ -113,6 +113,27 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     window.localStorage.clear();
   }
 
+  // STD-13: the card's corners are the same in every view, also with a theme rounder than the collapsed card can show
+  if (!skip["STD-13"]) {
+    const theme = document.documentElement.style;
+    const before = theme.getPropertyValue("--ha-card-border-radius");
+    for (const [radius, expected] of [["60px", "28px"], ["12px", "12px"], ["24px 8px", "24px 8px"]]) {
+      theme.setProperty("--ha-card-border-radius", radius);
+      const found = [];
+      for (const [card_load, count] of [["collapsed", 0], ["expanded", config.features.length]]) {
+        window.localStorage.clear();
+        const card = placeCard(`standard: corners ${radius}, ${card_load}`, { ...config, views: { ...config.views, card_load } }, hass);
+        await until(() => tileOf(card) && featuresShown(card).length === count, 1000);
+        const corners = () => getComputedStyle(deep(card, "ha-card")[0]).borderRadius;
+        await until(() => corners() === expected, 1000);
+        found.push(corners());
+      }
+      std("STD-13 corners", found.every((corner) => corner === expected), `a theme's ${radius}: ${found.join(" collapsed, ")} expanded`);
+    }
+    theme.setProperty("--ha-card-border-radius", before);
+    window.localStorage.clear();
+  }
+
   // The editor
   const editor = placeEditor(await customElements.get(type).getConfigElement(), full, hass);
   await until(() => tileEditorOf(editor));

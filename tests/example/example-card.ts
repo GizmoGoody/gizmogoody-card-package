@@ -2,7 +2,7 @@
 // also shows how a card uses them.
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import {
-  amongFeatures, boxIn, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, checkInteractions, checkOptions,
+  amongFeatures, boxIn, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, clampCorners, checkInteractions, checkOptions,
   COMPACT_FIELD, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
   doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
   groupOf, hideFeature, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
@@ -53,7 +53,7 @@ class ExampleCard extends LitElement {
     iconBadgeStyles,
     css`
       :host { display: block; height: 100%; }
-      .frame { position: relative; height: 100%; }
+      .frame { position: relative; height: 100%; border-radius: var(--ha-card-border-radius, 12px); }
       /* Drawn as a layer of its own behind the tile card, as the real cards draw their finishes */
       .night { isolation: isolate; --icon-badge-ring: #10141c; --ha-card-background: transparent; --primary-text-color: #fff; --secondary-text-color: #c5cad3; }
       .night::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--ha-card-border-radius, 12px); background: linear-gradient(#10141c, #1b2130); }
@@ -161,7 +161,9 @@ class ExampleCard extends LitElement {
     if (!tile) return;
     void Promise.resolve(tile.updateComplete).then(() => {
       const frame = this.renderRoot.querySelector<HTMLElement>(".frame");
-      if (frame) placeIconBadges(frame, tile.shadowRoot?.querySelector("ha-tile-icon"));
+      if (!frame) return;
+      clampCorners(frame, tile);
+      placeIconBadges(frame, tile.shadowRoot?.querySelector("ha-tile-icon"));
     });
   }
 }

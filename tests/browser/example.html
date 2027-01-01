@@ -41,7 +41,7 @@
     // The key colors on a light card as well, where a check that reads a key before its fill has faded in fails
     await standardChecks({
       product: "Example", device: "Example", domain: "demo", config: { ...config, style: { finish: "snow" } }, hass: makeHass(),
-      skip: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`STD-${i + 1}`, "tested above"])),
+      skip: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13].map((i) => [`STD-${i}`, "tested above"])),
     });
     check("Contrast", Math.abs(contrast("#fff", "color-mix(in srgb, #000 50%, #fff)") - contrast("#fff", "rgb(128, 128, 128)")) < 0.05, "a mixed color is read as the same color in rgb()");
 
@@ -51,7 +51,7 @@
     window.check = (title) => ran.push(title);
     await standardChecks({
       product: "Nothing", device: "Nothing", domain: "nothing", config, hass: makeHass(), options: { style: ["finish"] },
-      skip: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`STD-${i + 1}`, "tested here"])),
+      skip: Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`STD-${i + 1}`, "tested here"])),
     });
     window.check = reported;
     check("STD skip", ran.length === 0 && document.querySelectorAll("example-card").length === before, `checks left out neither run nor place a card (${ran.join(", ") || "none ran"})`);

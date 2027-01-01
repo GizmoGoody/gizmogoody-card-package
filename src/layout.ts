@@ -1,6 +1,7 @@
 // Where the features sit on the card: below the title in Home Assistant's
 // two-column feature grid, and the boxes a card draws behind them.
 import { css } from "lit";
+import { findDeep } from "./ha.js";
 
 /** A feature to place. */
 export interface PlaceItem {
@@ -88,6 +89,24 @@ export function featureRadius(el: Element, height: number): number {
   const own = parseFloat(style.borderTopLeftRadius);
   const radius = Number.isFinite(themed) ? themed : Number.isFinite(own) ? own : 0;
   return Math.min(radius, height / 2);
+}
+
+/**
+ * The card's corners: the theme's, but never rounder than half the title row
+ * (one row of the tile card), so a theme with very round corners gives every
+ * view the corners the collapsed one can show. frame: the element that draws
+ * the card's corners with --ha-card-border-radius, around the tile card.
+ * Call it after each layout of the tile card.
+ *
+ * The limit is set only where the theme is rounder, and not with min() in
+ * CSS: min() takes one length, so a theme with a radius for each corner
+ * ("24px 8px") would lose its corners.
+ */
+export function clampCorners(frame: HTMLElement, tile: Element | null | undefined): void {
+  const row = findDeep(tile?.shadowRoot, "ha-tile-container")?.shadowRoot?.querySelector(".content");
+  const half = row ? parseFloat(getComputedStyle(row).minHeight) / 2 : NaN;
+  frame.style.removeProperty("--ha-card-border-radius");
+  if (half && parseFloat(getComputedStyle(frame).borderTopLeftRadius) > half) frame.style.setProperty("--ha-card-border-radius", `${half}px`);
 }
 
 /** An element's box in the frame's own pixels (a card can be scaled in the editor); undefined for one that takes no place. */

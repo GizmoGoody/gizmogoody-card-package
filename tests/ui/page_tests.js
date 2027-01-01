@@ -18,6 +18,23 @@
     expect(deep(card, ".icon-badge ha-icon")[0].getBoundingClientRect().width === 16, "the icon is not 16 px");
   });
 
+  test("LAY-3 corners: the same in every view with a theme of very round corners", async () => {
+    const found = [];
+    for (const card_load of ["collapsed", "expanded"]) {
+      localStorage.clear();
+      const views = { ...config, type: "custom:example-card", views: { card_load } };
+      const card = await show(views);
+      card.style.setProperty("--ha-card-border-radius", "60px");
+      card.setConfig(views);
+      await until(() => window.cardUi.featuresShown(card).length === (card_load === "expanded" ? 2 : 0), "the features");
+      const corner = () => parseFloat(getComputedStyle(deep(tileOf(card), "ha-card")[0]).borderTopLeftRadius);
+      await until(() => corner() < 60, "the limit");
+      found.push(corner());
+    }
+    localStorage.clear();
+    expect(found[0] === found[1] && Math.abs(found[0] - 28) <= 1, `the corners differ (${found.join(", ")})`);
+  });
+
   gallery(() => [
     { name: "theme", config: { ...config, name: "Theme" } },
     { name: "night", config: { ...config, name: "Night", style: { finish: "night" } } },
