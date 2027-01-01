@@ -130,6 +130,19 @@ export function placeIconBadges(frame: HTMLElement, icon: Element | null | undef
   }
 }
 
+/** The kind of connection, as an icon and the same one crossed out. entity gives the icon while connected, where the integration has one for each kind. */
+export interface ConnectionIcons {
+  icon?: string;
+  entity?: IconBadge["entity"];
+  off: string;
+}
+
+/** What the Connection badge shows, the same on every card: blue while connected, the theme's gray and "Not connected" while not. label is for while connected. */
+export const connectionLook = (connected: boolean, { icon, entity, off }: ConnectionIcons, label = "Connected"): IconBadge =>
+  connected
+    ? { ...(entity ? { entity } : { icon }), color: "var(--blue-color, #2196f3)", label }
+    : { icon: off, color: "var(--secondary-text-color)", label: "Not connected" };
+
 // The Connection badge option (badges.connection)
 export const CONNECTION_BADGE: [boolean | "disconnected", string][] = [
   [true, "Show"],

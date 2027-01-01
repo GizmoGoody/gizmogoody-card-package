@@ -41,7 +41,7 @@
     // The key colors on a light card as well, where a check that reads a key before its fill has faded in fails
     await standardChecks({
       product: "Example", device: "Example", domain: "demo", config: { ...config, style: { finish: "snow" } }, hass: makeHass(),
-      skip: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14].map((i) => [`STD-${i}`, "tested above"])),
+      skip: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16].map((i) => [`STD-${i}`, "tested above"])),
     });
     check("Contrast", Math.abs(contrast("#fff", "color-mix(in srgb, #000 50%, #fff)") - contrast("#fff", "rgb(128, 128, 128)")) < 0.05, "a mixed color is read as the same color in rgb()");
 
@@ -51,7 +51,7 @@
     window.check = (title) => ran.push(title);
     await standardChecks({
       product: "Nothing", device: "Nothing", domain: "nothing", config, hass: makeHass(), options: { style: ["finish"] },
-      skip: Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`STD-${i + 1}`, "tested here"])),
+      skip: Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`STD-${i + 1}`, "tested here"])),
     });
     window.check = reported;
     check("STD skip", ran.length === 0 && document.querySelectorAll("example-card").length === before, `checks left out neither run nor place a card (${ran.join(", ") || "none ran"})`);
@@ -91,7 +91,7 @@
     await wait(50);
     check("IB-4 connection", !badges(only).connection && badges(off).connection?.title === "Not connected", "shown only when not connected");
 
-    const entityIcon = badges(off).connection.querySelector("ha-state-icon");
+    const entityIcon = badges(card).connection.querySelector("ha-state-icon");
     check("IB-5 entity icon", entityIcon?.stateObj?.entity_id?.startsWith("binary_sensor.") && entityIcon.hass && getComputedStyle(entityIcon).getPropertyValue("--mdc-icon-size").trim() === "16px" && badges(off).connection.classList.contains("icon"),
       "a badge can have an entity's own icon, at the size of the others");
 
@@ -108,8 +108,8 @@
     await wait(20);
     const form = () => deep(settings, "ha-form")[0];
     check("FE-1 settings", form().helper("show") === "What each key shows. Names: each key shows its name.", "what the menu is for, then only the chosen option's help");
-    form().edit({ show: "both", compact: true });
-    check("FE-1 settings", same(settings.sent.at(-1), { type: "custom:example-keys", views: { compact: true } }), `defaults are left out (${JSON.stringify(settings.sent.at(-1))})`);
+    form().edit({ show: "both" });
+    check("FE-1 settings", same(settings.sent.at(-1), { type: "custom:example-keys" }), `defaults are left out (${JSON.stringify(settings.sent.at(-1))})`);
 
     // A key that is always filled; Console keys; a feature with nothing to show; a box in a scaled card
     const holder = document.createElement("div");
@@ -130,6 +130,31 @@
     warning.warning = true;
     check("LAY-2 nothing to show", warning.offsetHeight === 42, "and comes back");
     holder.remove();
+
+    // The note on a card with no feature for its compact view, only while the dashboard is edited
+    const noted = placeCard("a note", { entity: "light.desk", features: [keys] }, makeHass());
+    await until(() => tileOf(noted));
+    await wait(20);
+    const quiet = !deep(noted, "ha-alert").length;
+    noted.preview = true;
+    await wait(20);
+    check("NO-1 note", quiet && /open Views under Example, turn on a feature under Show in the compact view/.test(textOf(deep(noted, "ha-alert")[0])), "says how to turn a feature on, only while the dashboard is edited");
+
+    // The switches of Views: one for each feature, saved in it
+    const switched = placeEditor(await customElements.get("example-card").getConfigElement(), { type: "custom:example-card", entity: "light.desk", features: [{ type: "toggle" }, { ...keys, show: "icons" }] }, makeHass());
+    await until(() => deep(switched, ".feature-switches ha-form").length);
+    const switches = () => deep(switched, ".feature-switches ha-form")[0];
+    check("VI-1 switches", same(switches().schema.map((s) => s.label), ["toggle", window.customCardFeatures.find((f) => f.type === "example-keys").name]), `each feature by its name (${switches().schema.map((s) => s.label).join(", ")})`);
+    switches().edit({ 1: true });
+    await wait(20);
+    check("VI-1 switches", same(switched.sent.at(-1).features, [{ type: "toggle" }, { ...keys, show: "icons", views: { compact: true } }]), `on is saved in the feature (${JSON.stringify(switched.sent.at(-1).features)})`);
+    switches().edit({ 1: false });
+    await wait(20);
+    check("VI-1 switches", same(switched.sent.at(-1).features, [{ type: "toggle" }, { ...keys, show: "icons" }]), "off is left out");
+
+    // The Connection badge's look
+    const colorOf = (card) => badges(card).connection.style.getPropertyValue("--icon-badge-color");
+    check("IB-6 connection look", colorOf(card).includes("--blue-color") && colorOf(off).includes("--secondary-text-color") && badges(off).connection.title === "Not connected", `blue, or the theme's gray with Not connected (${colorOf(card)}, ${colorOf(off)})`);
 
     // The editor: another device, and an option of the card's
     const editor = placeEditor(await customElements.get("example-card").getConfigElement(), { type: "custom:example-card", entity: "light.desk" }, makeHass());

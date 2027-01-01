@@ -1,7 +1,7 @@
 // The views of an extended tile card: Collapsed (the title row), Compact
 // (the title row and the features chosen for it) and Expanded (every
 // feature). This browser remembers the view each card was left in.
-import type { Config } from "./ha.js";
+import type { Config, HassEntity } from "./ha.js";
 import type { CardAction } from "./interactions.js";
 import { menuField } from "./menus.js";
 import type { OptionSpec } from "./options.js";
@@ -38,11 +38,12 @@ export function nextView(view: View, action: string): View | undefined {
 // The view when the card loads (views.card_load)
 export const CARD_LOADS: [View, string][] = [
   ["collapsed", "Collapsed"],
+  ["compact", "Compact"],
   ["expanded", "Expanded"],
 ];
 export const cardLoadOption: OptionSpec = { choices: CARD_LOADS, default: "collapsed" };
 
-/** The When the card loads menu. choices are the card's own, where it also offers Compact. */
+/** The When the card loads menu. */
 export const cardLoadField = (
   chosen: unknown,
   choices: [View, string][] = CARD_LOADS,
@@ -62,13 +63,14 @@ export const cardLoadField = (
     },
   });
 
-/** The switch in each feature's settings, for a form whose data has views.compact as compact. */
-export const COMPACT_FIELD = {
-  name: "compact",
-  label: "Show in the compact view",
-  helper: "On: this feature also shows in the compact view. Off: only in the expanded view.",
-  selector: { boolean: {} },
-};
+/**
+ * The view to show: collapsed while the device is unavailable, whatever the
+ * card's own view is, so that view is back when the device returns. The card
+ * ignores the view actions while isAway.
+ */
+export const isAway = (stateObj?: HassEntity): boolean => stateObj?.state === "unavailable";
+export const shownView = (view: View, stateObj?: HassEntity): View => (isAway(stateObj) ? "collapsed" : view);
+
 /** Whether a feature shows in the compact view (its views.compact). */
 export const inCompact = (feature: Config | undefined): boolean => feature?.views?.compact === true;
 /** A feature with the switch on or off; off is the default, so it is left out. */

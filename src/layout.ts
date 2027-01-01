@@ -1,7 +1,7 @@
 // Where the features sit on the card: below the title in Home Assistant's
 // two-column feature grid, and the boxes a card draws behind them.
 import { css } from "lit";
-import { findDeep } from "./ha.js";
+import { findDeep, type Config } from "./ha.js";
 
 /** A feature to place. */
 export interface PlaceItem {
@@ -113,8 +113,10 @@ export function clampCorners(frame: HTMLElement, tile: Element | null | undefine
  * The tile card's two columns of features, the same whatever is set: no line
  * between them, and the theme's feature gap. With a feature beside the title,
  * Home Assistant's tile layout draws a line and makes the gap wider; the
- * feature beside the title then gets the width of the column below it. Set on
- * the lists of features themselves, as the tile layout sets its own there.
+ * feature beside the title then gets the width of the column below it. That
+ * feature is also always as high as on a single row (36 px), where Home
+ * Assistant makes it higher once features show below it. Set on the lists of
+ * features themselves, as the tile layout sets its own there.
  * Call it after each update of the tile card.
  */
 export function evenColumns(tile: Element | null | undefined): void {
@@ -124,8 +126,17 @@ export function evenColumns(tile: Element | null | undefined): void {
   below?.setProperty("--ha-card-feature-divider", "none");
   below?.setProperty("--ha-card-feature-divider-inset", "0px");
   below?.setProperty("--ha-card-feature-column-gap", gap);
-  list("features-inline")?.style.setProperty("width", `calc(50% - ${gap} / 2)`);
+  const beside = list("features-inline")?.style;
+  beside?.setProperty("width", `calc(50% - ${gap} / 2)`);
+  beside?.setProperty("--feature-height", "var(--ha-space-9, 36px)");
 }
+
+/** Whether a card takes the section's full width, in every view: its features inline, and not vertical. position is the card's own default. */
+export const fullWidth = (config: Config | undefined, position = "inline"): boolean =>
+  (config?.features_position ?? position) === "inline" && !config?.vertical && Array.isArray(config?.features) && config.features.length > 0;
+
+/** The tile card's size options, at the section's full width and no narrower when full. */
+export const sizeOptions = (own: Config | undefined, full: boolean): Config => ({ ...own, ...(full ? { columns: 12, min_columns: 12 } : {}) });
 
 /** An element's box in the frame's own pixels (a card can be scaled in the editor); undefined for one that takes no place. */
 export function boxIn(frame: HTMLElement, el: Element): { x: number; y: number; w: number; h: number } | undefined {

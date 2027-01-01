@@ -143,6 +143,10 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
       window.localStorage.clear();
       const card = placeCard(`standard: columns, ${name}`, { ...four, ...changes }, hass);
       await until(() => tileOf(card) && featuresShown(card).length === four.features.length, 1000);
+      // As in a dashboard's section, where Home Assistant makes the feature beside the title taller
+      card.layout = "grid";
+      card.setConfig({ ...full, ...four, ...changes });
+      await until(() => featuresShown(card).length === four.features.length, 1000);
       const layout = () => {
         const boxes = featuresShown(card).map((el) => ({ el, r: el.getBoundingClientRect(), line: parseFloat(getComputedStyle(el).borderInlineStartWidth) || 0 }));
         const gaps = boxes.flatMap((a) => boxes.filter((b) => b.r.left > a.r.left && Math.abs(a.r.top - b.r.top) < 1).map((b) => Math.round((b.r.left - a.r.right) * 10) / 10));
@@ -152,8 +156,43 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
       const good = () => { const { lines, gaps, rights } = layout(); return !lines && gaps.length > 0 && gaps.every((gap) => Math.abs(gap - 12) < 0.6) && rights.length === 1; };
       await until(good, 1000);
       const { lines, gaps, rights } = layout();
+      const beside = deep(tileOf(card), 'hui-card-features[slot="features-inline"]')[0];
+      if (beside) await until(() => getComputedStyle(beside).getPropertyValue("--feature-height").trim() === "36px", 1000);
+      if (beside) std("STD-14 columns", getComputedStyle(beside).getPropertyValue("--feature-height").trim() === "36px", `the feature beside the title is as high as on a single row (${getComputedStyle(beside).getPropertyValue("--feature-height")})`);
       std("STD-14 columns", good(), `${name}: ${lines} lines, ${gaps.join(" and ")} px between them, the second column at ${rights.join(" and ")} px`);
     }
+    window.localStorage.clear();
+  }
+
+  // STD-15: no narrower than the section while the features are inline, in any view
+  if (!skip["STD-15"]) {
+    for (const card_load of ["collapsed", "compact", "expanded"]) {
+      window.localStorage.clear();
+      const card = placeCard(`standard: width, ${card_load}`, { ...config, features_position: "inline", views: { ...config.views, card_load } }, hass);
+      await until(() => tileOf(card), 1000);
+      const { columns, min_columns } = card.getGridOptions();
+      std("STD-15 width", columns === 12 && min_columns === 12, `${card_load}: ${columns} columns, and at least ${min_columns}`);
+    }
+  }
+
+  // STD-16: collapsed while the device is unavailable, and back to its view after
+  if (!skip["STD-16"]) {
+    window.localStorage.clear();
+    const all = config.features.length;
+    const gone = { ...hass, states: { ...hass.states, [config.entity]: { ...hass.states[config.entity], state: "unavailable" } } };
+    const card = placeCard("standard: unavailable", { ...config, views: { ...config.views, card_load: "expanded" } }, hass);
+    const count = async (n) => {
+      await until(() => tileOf(card) && featuresShown(card).length === n, 1000);
+      return featuresShown(card).length;
+    };
+    await count(all);
+    card.hass = gone;
+    std("STD-16 unavailable", (await count(0)) === 0, `collapsed while the device is unavailable (${featuresShown(card).length} features)`);
+    tileOf(card).perform("tap_action");
+    await wait(50);
+    std("STD-16 unavailable", featuresShown(card).length === 0, "a tap does not open it");
+    card.hass = hass;
+    std("STD-16 unavailable", (await count(all)) === all, `its view is back with the device (${featuresShown(card).length} of ${all} features)`);
     window.localStorage.clear();
   }
 
@@ -175,6 +214,14 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
   std("STD-7 layout", before(field, tile) && before(tile, section), "the device, the tile card's options, then the product's section");
   std("STD-7 layout", icon?.domain === domain && icon.hasAttribute("brand-fallback") && textOf(section.querySelector(":scope > [slot=header]")) === product, `the section is named ${product}, with its brand icon`);
   std("STD-7 layout", !["entity", "icon", "show_entity_picture"].some((name) => tile.field(name)), "the options the card replaces are left out");
+
+  // The sections inside the product's: the same names and order on every card, with the product's own after Style
+  const SECTIONS = ["Style", "Features", "Badges", "Progress edge", "Views", "Member subwoofers"];
+  const titles = [...(section?.querySelectorAll(":scope > .section-content > *") ?? [])].flatMap((el) =>
+    el.localName === "ha-form" ? (el.schema ?? []).filter((s) => s.type === "expandable").map((s) => s.title) : el.localName === "ha-expansion-panel" ? [textOf(el.querySelector(":scope > [slot=header]"))] : []);
+  const known = titles.filter((title) => SECTIONS.includes(title));
+  const firstOwn = titles.findIndex((title) => !SECTIONS.includes(title)), after = titles.findIndex((title) => SECTIONS.indexOf(title) > 0);
+  std("STD-7 layout", same(known, SECTIONS.filter((title) => known.includes(title))) && !titles.includes("Features options") && (firstOwn < 0 || after < 0 || titles.every((title, i) => SECTIONS.includes(title) || i < after)), `the sections inside it are in order (${titles.join(", ")})`);
 
   // STD-8: a menu for each interaction, with Home Assistant's picker only for Home Assistant action
   if (!skip["STD-8"]) {

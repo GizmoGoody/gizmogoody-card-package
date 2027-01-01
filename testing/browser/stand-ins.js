@@ -587,7 +587,8 @@ customElements.define(
     }
 
     /** featurePosition, vertical and whether features show below, as Home Assistant sets them. */
-    set layout({ featurePosition, vertical, below }) {
+    set layout({ featurePosition, vertical, below, fixed }) {
+      this.shadowRoot.querySelector(".container").classList.toggle("fixed-height", !!fixed);
       const container = this.shadowRoot.querySelector(".container");
       container.classList.toggle("inline", featurePosition === "inline");
       container.classList.toggle("has-features-below", featurePosition === "inline" && below);
@@ -681,6 +682,8 @@ customElements.define(
           featurePosition: this.config.features_position,
           vertical: this.config.vertical,
           below: below.length > 0,
+          // In a dashboard's section, where the card has a number of rows
+          fixed: this.layout === "grid" && this.config.grid_options?.rows !== "auto",
         };
         for (const [list, slot] of [
           [beside, "features-inline"],

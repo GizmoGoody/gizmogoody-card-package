@@ -2,11 +2,11 @@
 // also shows how a card uses them.
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import {
-  amongFeatures, boxIn, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, clampCorners, checkInteractions, checkOptions,
-  COMPACT_FIELD, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
-  doesAny, editorStyles, evenColumns, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
-  groupOf, hideFeature, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
-  minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, setCompact, showField,
+  amongFeatures, boxIn, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, clampCorners, checkInteractions, checkOptions,
+  cardNotice, compactNote, connectionLook, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
+  doesAny, editorStyles, evenColumns, featureSwitches, fullWidth, isAway, noticeStyles, shownView, sizeOptions, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
+  groupOf, hideFeature, iconBadge, iconBadgeStyles, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
+  minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, showField,
   showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
   type Config, type HomeAssistant, type Interactions, type OptionGroup, type OptionGroups, type TileEditor, type View,
 } from "../../src/index";
@@ -22,7 +22,7 @@ const GROUPS: OptionGroups = {
   style: { finish: { choices: FINISHES, default: "none" } },
   features_options: { style: { ...featuresStyleOption, needs: (c) => (c.style?.finish ?? "none") !== "none" } },
   badges: { connection: connectionBadgeOption },
-  views: { card_load: { ...cardLoadOption, choices: CARD_LOADS } },
+  views: { card_load: cardLoadOption },
 };
 const KEYS: OptionGroup = { show: showOption("both") };
 const SETTINGS = { [`custom:${KEYS_TYPE}`]: KEYS };
@@ -51,6 +51,7 @@ const minimal = (config: Config): Config => {
 class ExampleCard extends LitElement {
   static override styles = [
     iconBadgeStyles,
+    noticeStyles,
     css`
       :host { display: block; height: 100%; }
       .frame { position: relative; height: 100%; border-radius: var(--ha-card-border-radius, 12px); }
@@ -66,6 +67,7 @@ class ExampleCard extends LitElement {
   private _view: View = "collapsed";
   private _tile = new InnerTile(() => this.requestUpdate());
   private _tapAt?: { x: number; y: number };
+  private _preview = false;
 
   static getConfigElement(): HTMLElement {
     return document.createElement(`${TYPE}-editor`);
@@ -85,6 +87,7 @@ class ExampleCard extends LitElement {
       const at = this._tapAt;
       this._tapAt = undefined;
       const view = nextView(this._view, action);
+      if (view && isAway(this._state)) return;
       if (!view) void this._hass!.callService("light", "toggle", { entity_id: this._config!.entity });
       else if (!at || !amongFeatures(this._tile.element, at)) this._setView(view);
     });
@@ -103,9 +106,25 @@ class ExampleCard extends LitElement {
   }
 
   set hass(hass: HomeAssistant) {
+    const away = isAway(this._state);
     this._hass = hass;
     this._tile.hass = hass;
+    if (this._config && isAway(this._state) !== away) this._configure();
     this.requestUpdate();
+  }
+
+  // A dashboard gives its cards the layout of their view (grid in a section)
+  set layout(layout: string) {
+    this._tile.layout = layout;
+  }
+
+  set preview(preview: boolean) {
+    this._preview = preview;
+    this.requestUpdate();
+  }
+
+  private get _state() {
+    return this._hass?.states[this._config?.entity];
   }
 
   private get _memory(): CardMemory {
@@ -122,7 +141,7 @@ class ExampleCard extends LitElement {
     const config = this._config!;
     this._tile.configure({
       ...withCardActions(tileConfig(config), config, INTERACTIONS),
-      features: featuresIn(this._view, config.features),
+      features: featuresIn(shownView(this._view, this._state), config.features),
     });
     this.requestUpdate();
   }
@@ -132,7 +151,7 @@ class ExampleCard extends LitElement {
   }
 
   getGridOptions(): Config {
-    return { ...this._tile.element?.getGridOptions?.(), rows: "auto", min_rows: undefined };
+    return { ...sizeOptions(this._tile.element?.getGridOptions?.(), fullWidth(this._config, "bottom")), rows: "auto", min_rows: undefined };
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -141,14 +160,15 @@ class ExampleCard extends LitElement {
     const finish: string = optionsOf(config, "style", GROUPS).finish;
     const surface = finish === "night" ? "dark" : finish === "snow" ? "light" : "theme";
     const connected = hass.states[sensorOf(hass, config.entity) ?? ""]?.state === "on";
-    return html`<div class="frame ${finish}">
+    const opens = optionsOf(config, "views", GROUPS).card_load === "compact" || doesAny(config, ["view-compact", "view-cycle"], INTERACTIONS);
+    const note = this._preview ? compactNote(config, opens, "Example") : "";
+    this.toggleAttribute("noted", !!note);
+    return html`${cardNotice([note])}<div class="frame ${finish}">
       ${this._tile.element}
       ${iconBadge(
         "connection",
         showsConnection(optionsOf(config, "badges", GROUPS).connection, connected)
-          ? connected
-            ? { icon: "mdi:wifi", color: "var(--blue-color, #2196f3)", label: "Connected" }
-            : { entity: { hass, stateObj: hass.states[sensorOf(hass, config.entity)!] }, color: "var(--secondary-text-color)", label: "Not connected" }
+          ? connectionLook(connected, { entity: { hass, stateObj: hass.states[sensorOf(hass, config.entity)!] }, off: "mdi:wifi-off" })
           : undefined,
         surface,
       )}
@@ -253,10 +273,11 @@ class ExampleCardEditor extends LitElement {
           name: "finish", label: "Finish", choices: FINISHES, chosen: finish,
           help: { none: "None (theme): the card looks as the theme has it.", night: "Night: a dark card.", snow: "Snow: a light card." },
         })))}
-        ${innerSection("Badges", this._group("badges", connectionBadgeField(optionsOf(config, "badges", GROUPS).connection, "light")))}
         ${finish === "none" ? nothing
           : innerSection("Features", this._group("features_options", featuresStyleField(optionsOf(config, "features_options", GROUPS).style ?? DEFAULT_FEATURES_STYLE, "card")))}
-        ${innerSection("Views", this._group("views", cardLoadField(optionsOf(config, "views", GROUPS).card_load)))}
+        ${innerSection("Badges", this._group("badges", connectionBadgeField(optionsOf(config, "badges", GROUPS).connection, "light")))}
+        ${innerSection("Views", html`${this._group("views", cardLoadField(optionsOf(config, "views", GROUPS).card_load))}
+          ${featureSwitches({ hass, features: config.features, changed: (features) => this._save({ ...this._config, features }) })}`)}
       `)}`;
   }
 }
@@ -319,14 +340,13 @@ class ExampleKeysEditor extends LitElement {
     const show = this._config?.show ?? "both";
     return html`<ha-form
       .hass=${this.hass}
-      .schema=${[showField(show), COMPACT_FIELD]}
-      .data=${{ show, compact: inCompact(this._config) }}
+      .schema=${[showField(show)]}
+      .data=${{ show }}
       .computeLabel=${fieldLabel}
       .computeHelper=${fieldHelper}
       @value-changed=${(ev: CustomEvent) => {
         ev.stopPropagation();
-        const { compact, ...values } = ev.detail.value;
-        [this._config] = minimalFeatures([setCompact({ ...this._config, ...values }, compact)], SETTINGS) as Config[];
+        [this._config] = minimalFeatures([{ ...this._config, ...ev.detail.value }], SETTINGS) as Config[];
         fire(this, "config-changed", { config: this._config });
         this.requestUpdate();
       }}

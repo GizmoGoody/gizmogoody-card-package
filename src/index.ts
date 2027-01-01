@@ -11,6 +11,7 @@ export * from "./interactions.js";
 export * from "./keys.js";
 export * from "./layout.js";
 export * from "./menus.js";
+export * from "./notice.js";
 export * from "./options.js";
 export * from "./progress/index.js";
 export * from "./tile-card.js";
