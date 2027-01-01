@@ -4,7 +4,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import {
   amongFeatures, boxIn, CARD_LOADS, cardActionFrom, cardLoadField, cardLoadOption, CardMemory, clampCorners, checkInteractions, checkOptions,
   COMPACT_FIELD, consoleKeyStyles, connectionBadgeField, connectionBadgeOption, createTileEditor, define, deviceField, DEFAULT_FEATURES_STYLE,
-  doesAny, editorStyles, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
+  doesAny, editorStyles, evenColumns, faceOf, featuresIn, featuresStyleField, featuresStyleOption, fieldHelper, fieldLabel, fillKeys, fire, fromForm,
   groupOf, hideFeature, iconBadge, iconBadgeStyles, inCompact, InnerTile, innerSection, menuField, minimalFeatures, minimalInteractions,
   minimalOptions, minimalTile, nextView, noteFeatures, latestOf, optionsOf, placeIconBadges, printBadge, productSection, ProgressBorder, progressOptions, progressStyles, setCompact, showField,
   showOption, showsConnection, StatesProvider, toForm, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
@@ -163,6 +163,7 @@ class ExampleCard extends LitElement {
       const frame = this.renderRoot.querySelector<HTMLElement>(".frame");
       if (!frame) return;
       clampCorners(frame, tile);
+      evenColumns(tile);
       placeIconBadges(frame, tile.shadowRoot?.querySelector("ha-tile-icon"));
     });
   }

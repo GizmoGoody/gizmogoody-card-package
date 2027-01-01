@@ -26,7 +26,7 @@ Pin one version, by its tag, in the card's `package.json`:
 | Icon badges, Connection badge | `src/icon-badges.ts` | What each badge says, and its color |
 | Readable colors on any background | `src/contrast.ts` | The colors, with a theme's variables resolved |
 | Filled keys (selected, or a warning): white icons and text, or dark ones on a yellow, orange or pale color, on a fill they can be read on | `src/keys.ts` | A fill that uses `--key-fill`, and a text color that uses `--key-text` |
-| Features: their places in two columns, boxes behind them, Console keys, a feature with nothing to show; the card's corners, the same in every view | `src/layout.ts` | Which features are tall or full width |
+| Features: their places in two columns, boxes behind them, Console keys, a feature with nothing to show; the card's corners, the same in every view; the two columns without a line and with the same space, whatever is set | `src/layout.ts` | Which features are tall or full width |
 | Interactions | `src/interactions.ts` | Its actions, and the default for each interaction |
 | Views, and what the browser remembers | `src/views.ts` | When a view changes by itself |
 | Tile card inside the card | `src/tile-card.ts` | The tile card's configuration |
@@ -41,7 +41,7 @@ In `tests/browser/` of the card, a page loads the shared files, then runs the st
 python node_modules/@gizmogoody/card-package/testing/browser/run.py
 ```
 
-`standardChecks` has the checks every card takes (STD-1 to STD-13). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`. Controls whose colors have a meaning of their own, such as a temperature in its color of the graph, are given as `ownColors`, a selector.
+`standardChecks` has the checks every card takes (STD-1 to STD-14). A card for which one does not apply leaves it out with `skip`, and says why: neither the check nor its actions run. When the features' names start with a shorter name than the product's section, give it as `featureNames`. Controls whose colors have a meaning of their own, such as a temperature in its color of the graph, are given as `ownColors`, a selector.
 
 ## Real Home Assistant tests
 

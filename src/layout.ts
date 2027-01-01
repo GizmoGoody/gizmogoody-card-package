@@ -109,6 +109,24 @@ export function clampCorners(frame: HTMLElement, tile: Element | null | undefine
   if (half && parseFloat(getComputedStyle(frame).borderTopLeftRadius) > half) frame.style.setProperty("--ha-card-border-radius", `${half}px`);
 }
 
+/**
+ * The tile card's two columns of features, the same whatever is set: no line
+ * between them, and the theme's feature gap. With a feature beside the title,
+ * Home Assistant's tile layout draws a line and makes the gap wider; the
+ * feature beside the title then gets the width of the column below it. Set on
+ * the lists of features themselves, as the tile layout sets its own there.
+ * Call it after each update of the tile card.
+ */
+export function evenColumns(tile: Element | null | undefined): void {
+  const list = (slot: string) => findDeep(tile?.shadowRoot, `hui-card-features[slot="${slot}"]`) as HTMLElement | null;
+  const gap = "var(--ha-card-feature-gap, 12px)";
+  const below = list("features")?.style;
+  below?.setProperty("--ha-card-feature-divider", "none");
+  below?.setProperty("--ha-card-feature-divider-inset", "0px");
+  below?.setProperty("--ha-card-feature-column-gap", gap);
+  list("features-inline")?.style.setProperty("width", `calc(50% - ${gap} / 2)`);
+}
+
 /** An element's box in the frame's own pixels (a card can be scaled in the editor); undefined for one that takes no place. */
 export function boxIn(frame: HTMLElement, el: Element): { x: number; y: number; w: number; h: number } | undefined {
   const origin = frame.getBoundingClientRect();

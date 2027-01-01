@@ -504,8 +504,7 @@ customElements.define(
     // Like Home Assistant's (a map of the features, without keys): each hui-card-feature is kept by its place and given
     // the feature now there, and it keeps the feature element it made first
     set setup({ features, hass, entityId, columns }) {
-      if (columns > 1) this.setAttribute("columns", String(columns));
-      else this.removeAttribute("columns");
+      this.columns = columns;
       this.items ??= [];
       features.forEach((config, index) => {
         let item = this.items[index];
@@ -517,11 +516,29 @@ customElements.define(
           this.shadowRoot.append(item);
           item.setup = { config, hass, entityId };
         }
-        const column = index % columns;
-        item.classList.toggle("divided", column > 0);
-        item.classList.toggle("wide", column === 0 && index === features.length - 1);
       });
       for (const item of this.items.splice(features.length)) item.remove();
+      this.place();
+    }
+
+    // How many columns the features take: a card can set it too
+    get columns() {
+      return this._columns ?? 1;
+    }
+    set columns(columns) {
+      this._columns = columns;
+      if (columns > 1) this.setAttribute("columns", String(columns));
+      else this.removeAttribute("columns");
+      this.place();
+    }
+
+    place() {
+      const items = this.items ?? [];
+      items.forEach((item, index) => {
+        const column = index % this.columns;
+        item.classList.toggle("divided", column > 0);
+        item.classList.toggle("wide", this.columns > 1 && column === 0 && index === items.length - 1);
+      });
     }
 
     set hass(hass) {

@@ -134,6 +134,29 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     window.localStorage.clear();
   }
 
+  // STD-14: no line between two columns of features, and the same space between them, whatever is set
+  if (!skip["STD-14"]) {
+    const four = { ...config, features_position: "inline", features: [...config.features, ...config.features].slice(0, 4), views: { ...config.views, card_load: "expanded" } };
+    const beside = { features_options: { ...config.features_options, title_row: true } };
+    const variants = [["as it is by default", {}], ...(thrown({ ...four, ...beside }) ? [] : [["with a feature in the title row", beside]])];
+    for (const [name, changes] of variants) {
+      window.localStorage.clear();
+      const card = placeCard(`standard: columns, ${name}`, { ...four, ...changes }, hass);
+      await until(() => tileOf(card) && featuresShown(card).length === four.features.length, 1000);
+      const layout = () => {
+        const boxes = featuresShown(card).map((el) => ({ el, r: el.getBoundingClientRect(), line: parseFloat(getComputedStyle(el).borderInlineStartWidth) || 0 }));
+        const gaps = boxes.flatMap((a) => boxes.filter((b) => b.r.left > a.r.left && Math.abs(a.r.top - b.r.top) < 1).map((b) => Math.round((b.r.left - a.r.right) * 10) / 10));
+        const rights = [...new Set(boxes.filter((b) => boxes.some((a) => a.r.left < b.r.left - 1)).map((b) => Math.round(b.r.left)))];
+        return { lines: boxes.filter((b) => b.line).length, gaps, rights };
+      };
+      const good = () => { const { lines, gaps, rights } = layout(); return !lines && gaps.length > 0 && gaps.every((gap) => Math.abs(gap - 12) < 0.6) && rights.length === 1; };
+      await until(good, 1000);
+      const { lines, gaps, rights } = layout();
+      std("STD-14 columns", good(), `${name}: ${lines} lines, ${gaps.join(" and ")} px between them, the second column at ${rights.join(" and ")} px`);
+    }
+    window.localStorage.clear();
+  }
+
   // The editor
   const editor = placeEditor(await customElements.get(type).getConfigElement(), full, hass);
   await until(() => tileEditorOf(editor));

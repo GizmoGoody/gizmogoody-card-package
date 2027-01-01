@@ -35,6 +35,26 @@
     expect(found[0] === found[1] && Math.abs(found[0] - 28) <= 1, `the corners differ (${found.join(", ")})`);
   });
 
+  test("LAY-4 columns: no line, the theme's gap, and the feature beside the title over the second column", async () => {
+    localStorage.clear();
+    const four = { ...config, type: "custom:example-card", features_position: "inline", features: [...config.features, ...config.features], views: { card_load: "expanded" } };
+    for (const layout of [undefined, "grid"]) {
+      const card = await show(four);
+      if (layout) card.layout = layout;
+      card.setConfig(four);
+      await until(() => window.cardUi.featuresShown(card).length === 4, "the features");
+      const measure = () => {
+        const [beside, left, right] = window.cardUi.featuresShown(card).map((el) => el.getBoundingClientRect());
+        return { gap: right.left - left.right, apart: beside.left - right.left, ends: beside.right - right.right };
+      };
+      const good = ({ gap, apart, ends }) => Math.abs(gap - 12) < 0.6 && Math.abs(apart) < 0.6 && Math.abs(ends) < 0.6;
+      await until(() => good(measure()), `12 px and one edge (${layout ?? "no layout"}: ${JSON.stringify(measure())})`);
+      const lines = window.cardUi.featuresShown(card).filter((el) => parseFloat(getComputedStyle(el).borderInlineStartWidth) > 0).length;
+      expect(lines === 0, `${lines} lines between the columns`);
+    }
+    localStorage.clear();
+  });
+
   gallery(() => [
     { name: "theme", config: { ...config, name: "Theme" } },
     { name: "night", config: { ...config, name: "Night", style: { finish: "night" } } },
