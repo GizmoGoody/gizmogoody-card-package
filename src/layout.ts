@@ -186,6 +186,21 @@ export function hideFeature(feature: HTMLElement, hidden: boolean): void {
 }
 
 /**
+ * Console's look for a key: raised, and pressed in (held down, or selected).
+ * For a card whose keys are Home Assistant's own controls, in a style sheet
+ * for the control's shadow root. Its own color goes over or under it.
+ */
+export const CONSOLE_RAISED = css`
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.18));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 2px rgba(0, 0, 0, 0.3), 0 2px 3px rgba(0, 0, 0, 0.5);
+`;
+export const CONSOLE_PRESSED = css`
+  transform: translateY(1px);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.06) 40%, rgba(255, 255, 255, 0.1));
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+`;
+
+/**
  * Console: a feature's keys (.key) are keys that press in, while the feature
  * has the console-keys attribute. A key's color is a layer over it
  * (::before), so a selected key's fill covers the shading; a key that cannot
@@ -193,15 +208,12 @@ export function hideFeature(feature: HTMLElement, hidden: boolean): void {
  */
 export const consoleKeyStyles = css`
   :host([console-keys]) .key {
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.18));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 2px rgba(0, 0, 0, 0.3), 0 2px 3px rgba(0, 0, 0, 0.5);
+    ${CONSOLE_RAISED}
     transition: transform 120ms ease-in-out, box-shadow 120ms ease-in-out;
   }
   :host([console-keys]) .key:not(:disabled):active,
   :host([console-keys]) .key:not(:disabled)[aria-pressed="true"] {
-    transform: translateY(1px);
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.06) 40%, rgba(255, 255, 255, 0.1));
-    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+    ${CONSOLE_PRESSED}
   }
   :host([console-keys]) .key:disabled { background-image: none; box-shadow: none; transform: none; }
   @media (prefers-reduced-motion: reduce) {

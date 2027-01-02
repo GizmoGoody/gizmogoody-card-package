@@ -24,6 +24,22 @@ export function minimalTile(config: Config, defaults: Config = {}): Config {
   return out;
 }
 
+// What the tile card's feature elements are made from: the features' place, and each feature
+interface Made {
+  place: string;
+  features: string[];
+}
+const madeFrom = (config: Config): Made => ({
+  place: keyOf([config.entity, config.features_position]),
+  features: ((config.features ?? []) as unknown[]).map(keyOf),
+});
+// How many features at the start of the list are the same in both
+const sameStart = (a: Made, b: Made): number => {
+  if (a.place !== b.place) return 0;
+  const other = a.features.findIndex((key, i) => key !== b.features[i]);
+  return other < 0 ? a.features.length : other;
+};
+
 /** The tile card inside a card. ready is called once it is there, so the card draws itself again with element. */
 export class InnerTile {
   element?: TileCard;
@@ -31,7 +47,8 @@ export class InnerTile {
   private _hass?: HomeAssistant;
   private _preview?: boolean;
   private _layout?: string;
-  private _features?: string;
+  // What the tile card can have drawn now: it draws later than it is given something, so this can be more than one
+  private _drawn: Made[] = [];
   private _turn = 0;
   private _loading = false;
 
@@ -40,10 +57,12 @@ export class InnerTile {
   /**
    * Configure the tile card. Home Assistant reuses its feature elements by
    * place, and each keeps the feature it made first, whatever it is given
-   * later. So when the features or their position change (another view, an
-   * edit), the tile card is first given none, which removes those elements,
-   * and then the features. Both happen before the page is drawn again, so
-   * nothing flickers.
+   * later. So when a place gets another feature (another view, an edit), the
+   * tile card is first given only the features at the start of the list that
+   * stay the same, which removes the other elements, and then all of them.
+   * Both happen before the page is drawn again, so nothing flickers. A
+   * feature that stays keeps its element, and so a key that is held down.
+   * With another entity or position, none of them stay.
    */
   configure(config: Config): void {
     this._config = config;
@@ -52,17 +71,34 @@ export class InnerTile {
       void this._load();
       return;
     }
-    const features = keyOf([config.entity, config.features, config.features_position]);
+    const made = madeFrom(config);
+    const starts = this._drawn.map((drawn) => sameStart(made, drawn));
     const turn = ++this._turn;
-    if (features === this._features) {
-      tile.setConfig(config);
+    // Features are only added or removed at the end: nothing to clear first
+    if (starts.every((start, i) => start === made.features.length || start === this._drawn[i].features.length)) {
+      this._give(config);
       return;
     }
-    this._features = features;
-    tile.setConfig({ ...config, features: [] });
-    void Promise.resolve(tile.updateComplete).then(() => {
-      if (turn === this._turn) tile.setConfig(config);
+    this._give({ ...config, features: config.features.slice(0, Math.min(...starts)) }, () => {
+      if (turn === this._turn) this._give(config);
     });
+  }
+
+  // Give the tile card a configuration; then is called once it is drawn
+  private _give(config: Config, then?: () => void): void {
+    const tile = this.element!;
+    const made = madeFrom(config);
+    this._drawn.push(made);
+    tile.setConfig(config);
+    void (async () => {
+      await tile.updateComplete;
+      // The elements that hold the features draw after the tile card does
+      await Promise.all([...(tile.shadowRoot?.querySelectorAll<TileCard>("hui-card-features") ?? [])].map((group) => group.updateComplete));
+      // What was given before this is no longer there
+      const at = this._drawn.indexOf(made);
+      if (at > 0) this._drawn.splice(0, at);
+      then?.();
+    })();
   }
 
   private async _load(): Promise<void> {
@@ -77,7 +113,7 @@ export class InnerTile {
     const tile = document.createElement("hui-tile-card") as TileCard;
     const config = this._config!;
     tile.setConfig(config);
-    this._features = keyOf([config.entity, config.features, config.features_position]);
+    this._drawn = [madeFrom(config)];
     if (this._preview !== undefined) tile.preview = this._preview;
     if (this._layout !== undefined) tile.layout = this._layout;
     if (this._hass) tile.hass = this._hass;
