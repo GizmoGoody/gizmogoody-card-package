@@ -12,7 +12,7 @@
  *     options: { style: ["finish"], badges: ["connection"] },  // every group, and its options that take a set of values
  *     shown: ["tap_action", "double_tap_action"],              // the interactions with a default (these, unless given)
  *     ownColors: ".heater",         // controls whose icon and text colors have a meaning (a selector), left out of STD-12
- *     finishes: { dark: { style: { finish: "night" } }, light: { style: { finish: "snow" } } },  // a dark and a light finish, for STD-17
+ *     finishes: { dark: { style: { finish: "night" } }, light: { style: { finish: "snow" } } },  // a dark and a light finish, for STD-17; and none, the theme's, if that is not the default
  *     skip: { "STD-5": "why this one does not apply" },  // neither its checks nor its actions run
  *   });
  */
@@ -202,11 +202,11 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
     std("STD-17 disabled", !!finishes, "the page gives a dark and a light finish");
     const colors = { dark: [255, 255, 255, 0.38], light: [0, 0, 0, 0.38], none: [] }; // none: the theme's
     const read = (el, name) => (getComputedStyle(el).getPropertyValue(name).match(/[\d.]+/g) ?? []).map(Number);
-    for (const [tone, changes] of Object.entries(finishes ? { ...finishes, none: undefined } : {})) {
+    for (const [tone, changes] of Object.entries(finishes ? { none: { style: undefined }, ...finishes } : {})) {
       window.localStorage.clear();
       const features = [...config.features, { type: "select-options" }];
-      const changed = changes ?? { style: undefined };
-      const card = placeCard(`standard: disabled text, ${tone}`, { ...config, ...changed, features, views: { ...config.views, card_load: "expanded" } }, hass);
+      const finished = tone !== "none";
+      const card = placeCard(`standard: disabled text, ${tone}`, { ...config, ...changes, features, views: { ...config.views, card_load: "expanded" } }, hass);
       await until(() => tileOf(card) && featuresShown(card).length === features.length, 1000);
       // Home Assistant's menu, as one of its features shows it
       const last = featuresShown(card).at(-1);
@@ -217,7 +217,7 @@ window.standardChecks = async ({ product, featureNames = product, device, domain
       card.style.setProperty("--disabled-color", "rgb(1, 2, 3)");
       const background = () => read(menu, "--control-select-menu-background-color");
       const good = () =>
-        (!changes || same(background(), [1, 2, 3])) && same(read(menu, "--disabled-color"), changes ? colors[tone] : [1, 2, 3]) && (!changes || same(read(last, "--disabled-text-color"), colors[tone])) && same(read(last, "--disabled-color"), [1, 2, 3]);
+        (!finished || same(background(), [1, 2, 3])) && same(read(menu, "--disabled-color"), finished ? colors[tone] : [1, 2, 3]) && (!finished || same(read(last, "--disabled-text-color"), colors[tone])) && same(read(last, "--disabled-color"), [1, 2, 3]);
       await until(good, 1000);
       std("STD-17 disabled", good(), `${tone}: text ${getComputedStyle(last).getPropertyValue("--disabled-text-color") || "the theme's"}, a menu's ${getComputedStyle(menu).getPropertyValue("--disabled-color")} on ${background().join(", ") || "the theme's"}`);
     }
